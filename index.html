@@ -97,33 +97,33 @@
   #cutplan svg { width: 100%; height: auto; background: #202027; border-radius: 6px; }
   #engineeringReport {
     position: fixed; inset: 0; z-index: 9; display: none; overflow-y: auto;
-    background: #17171c; color: #d6d6dd; font: 14px/1.5 system-ui, sans-serif;
+    background: #fff; color: #111; font: 14px/1.5 system-ui, sans-serif;
     padding: 22px 28px 60px;
   }
   #engineeringReport.open { display: block; }
-  #engineeringReport h2, #engineeringReport h3 { color: #fff; }
+  #engineeringReport h2, #engineeringReport h3 { color: #000; }
   #engineeringReport h2 { margin: 0 0 2px; }
   #engineeringReport h3 { margin: 22px 0 8px; }
-  #engineeringReport .meta { color: #9a9aa4; margin-bottom: 14px; font-size: 13px; }
+  #engineeringReport .meta { color: #555; margin-bottom: 14px; font-size: 13px; }
   #engineeringReport .reportBtns { float: right; display: flex; gap: 8px; }
   #engineeringReport button {
-    color: #cfcfd6; background: rgba(255,255,255,.07); border: 1px solid #3a3a44;
+    color: #222; background: #fff; border: 1px solid #999;
     padding: 8px 14px; border-radius: 10px; cursor: pointer; font: inherit;
   }
   #engineeringReport .viewsGrid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
   }
   #engineeringReport figure { margin: 0; }
-  #engineeringReport figure img { width: 100%; background: #202027; border-radius: 6px; }
-  #engineeringReport figcaption { color: #9a9aa4; font-size: 12px; }
+  #engineeringReport figure img { width: 100%; background: transparent; border-radius: 6px; }
+  #engineeringReport figcaption { color: #555; font-size: 12px; }
   #engineeringReport table { width: 100%; border-collapse: collapse; margin: 10px 0 24px; }
   #engineeringReport th, #engineeringReport td {
     text-align: left; vertical-align: top; padding: 5px 12px 5px 0;
-    border-bottom: 1px solid #2c2c33; font-size: 13px;
+    border-bottom: 1px solid #ccc; font-size: 13px;
   }
-  #engineeringReport th { color: #9a9aa4; font-weight: 600; }
+  #engineeringReport th { color: #444; font-weight: 600; }
   #engineeringReport .notes { padding-left: 20px; }
-  #engineeringReport .caution { border-left: 3px solid #b0622d; padding: 8px 12px; background: rgba(176,98,45,.12); }
+  #engineeringReport .caution { border-left: 3px solid #777; padding: 8px 12px; background: #f3f3f3; }
   @media print {
     html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
     body:not([data-print-target="engineering"]) > *:not(#cutplan) { display: none !important; }
@@ -141,14 +141,11 @@
     #cutplan .stockCfg input[type=number] { border: none; background: none; color: #111; padding: 0; width: 3em; }
     #cutplan .stockCfg label.adv { display: none; }
     #engineeringReport.open { display: block; }
-    #engineeringReport h2, #engineeringReport h3 { color: #000; }
-    #engineeringReport .meta, #engineeringReport figcaption, #engineeringReport th { color: #444; }
     #engineeringReport .reportBtns { display: none; }
     #engineeringReport th, #engineeringReport td { border-bottom-color: #bbb; }
     #engineeringReport .viewsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #engineeringReport figure, #engineeringReport tr, #engineeringReport .caution { break-inside: avoid; }
-    #engineeringReport figure img { background: #fff; border: 1px solid #999; border-radius: 0; }
-    #engineeringReport .caution { background: #f5f0e9; }
+    #engineeringReport figure img { background: transparent; border: 0; border-radius: 0; }
   }
   @media (max-width: 640px) {
     #hud { font-size: 11px; padding: 8px 10px; right: 16px; }
@@ -1082,12 +1079,27 @@ function engineeringSnapshots(model) {
   const images = [];
   const details = [];
   const cabinetViews = [];
+  const outlines = [];
+  const drawingMaterials = [];
+  const originalBackground = scene.background;
+  const originalFog = scene.fog;
+  const originalClearColor = renderer.getClearColor(new THREE.Color()).clone();
+  const originalClearAlpha = renderer.getClearAlpha();
+  const originalFloorVisibility = floor.visible;
+
+  function applyDrawingStyle(focusPart = null) {
+    for (const drawing of drawingMaterials) {
+      const focused = !focusPart || focusPart(drawing.partName);
+      drawing.material.color.set(focused ? 0xffffff : 0xe4e4e4);
+      drawing.outline.material.color.set(focused ? 0x222222 : 0x999999);
+    }
+  }
 
   try {
     MODELS.forEach((m, i) => {
       m.unit.visible = m === model;
-      m.unit.userData.dims.visible = m === model;
-      m.unit.userData.chips.visible = m === model;
+      m.unit.userData.dims.visible = false;
+      m.unit.userData.chips.visible = false;
       m.unit.userData.parts.forEach(p => {
         p.hidden = false;
         p.meshes.forEach(mesh => { mesh.visible = true; });
@@ -1096,8 +1108,31 @@ function engineeringSnapshots(model) {
       m.unit.userData.drawers.forEach(drawer => { drawer.position.z = 0; });
     });
 
+    scene.background = null;
+    scene.fog = null;
+    floor.visible = false;
+    renderer.setClearColor(0xffffff, 0);
+    const partNames = new Map();
+    model.unit.userData.parts.forEach(p => p.meshes.forEach(mesh => partNames.set(mesh, p.name)));
+    model.unit.traverse(mesh => {
+      if (!mesh.isMesh || !mesh.visible) return;
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: Array.isArray(mesh.material) ? THREE.DoubleSide : mesh.material.side,
+        toneMapped: false,
+      });
+      const lineMaterial = new THREE.LineBasicMaterial({ color: 0x222222, toneMapped: false });
+      const outline = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), lineMaterial);
+      outline.renderOrder = 2;
+      mesh.add(outline);
+      drawingMaterials.push({ material, outline, partName: partNames.get(mesh) || '' });
+      outlines.push({ mesh, material: mesh.material, outline });
+      mesh.material = material;
+    });
+
     const cam = new THREE.OrthographicCamera(-1.45, 1.45, 1.19, -1.19, 0.1, 100);
     renderer.setSize(W, H, false);
+    applyDrawingStyle();
     for (const view of views) {
       cam.position.copy(target).add(new THREE.Vector3(...view.direction));
       cam.lookAt(target);
@@ -1109,7 +1144,15 @@ function engineeringSnapshots(model) {
     model.unit.userData.dims.visible = false;
     model.unit.userData.chips.visible = false;
     const detailCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    for (const view of detailViews) {
+    const detailFocus = [
+      name => /Front leg|Back leg|Leg joint block|Coat peg/.test(name),
+      name => /Top shelf|Back rail|Front leg|Back leg/.test(name),
+      name => /Cabinet|Drawer|shelf|Shelf/.test(name),
+      name => name.startsWith('Drawer front') || name.startsWith('Drawer box'),
+      name => /Cabinet back panel|Drawer floor board|Drawer mid shelf|Bottom shelf board|Cabinet bottom board/.test(name),
+    ];
+    for (const [i, view] of detailViews.entries()) {
+      applyDrawingStyle(detailFocus[i]);
       model.unit.userData.drawers.forEach(drawer => {
         drawer.position.z = view.openDrawers ? 0.30 : 0;
       });
@@ -1159,6 +1202,7 @@ function engineeringSnapshots(model) {
           }
         });
       });
+      applyDrawingStyle(name => cabinetPart(name) || (view.assembled && drawerPart(name)));
       model.unit.userData.drawers.forEach(drawer => {
         drawer.position.z = view.assembled ? 0.30 : 0;
       });
@@ -1174,6 +1218,17 @@ function engineeringSnapshots(model) {
       cabinetViews.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
     }
   } finally {
+    for (const { mesh, material, outline } of outlines) {
+      mesh.material = material;
+      mesh.remove(outline);
+      outline.geometry.dispose();
+      outline.material.dispose();
+    }
+    drawingMaterials.forEach(({ material }) => material.dispose());
+    scene.background = originalBackground;
+    scene.fog = originalFog;
+    floor.visible = originalFloorVisibility;
+    renderer.setClearColor(originalClearColor, originalClearAlpha);
     MODELS.forEach((m, i) => {
       const state = visibility[i];
       m.unit.visible = state.unit;
@@ -1231,7 +1286,7 @@ function renderEngineeringReport() {
       <button id="engineeringCloseBtn">✕ Close</button></div>
     <h2>Engineering print — ${model.name}</h2>
     <div class="meta">Cherry wood hall tree · overall ${widthCm} × 43 × 179 cm · nominal dimensions in cm · generated ${new Date().toLocaleDateString()}</div>
-    <div class="viewsGrid">${images.map(image => `<figure><img src="${image.src}" alt="${image.title} with part letters and dimensions"><figcaption>${image.title} · part letters and overall dimensions shown</figcaption></figure>`).join('')}</div>
+    <div class="viewsGrid">${images.map(image => `<figure><img src="${image.src}" alt="${image.title} as a clean outline drawing"><figcaption>${image.title} · clean outlines, no labels or dimensions</figcaption></figure>`).join('')}</div>
     <h3>Unmarked joinery details</h3>
     <p>These close-ups omit part letters and dimension overlays to make the modeled connections easier to inspect.</p>
     <div class="viewsGrid">${details.map(image => `<figure><img src="${image.src}" alt="${image.title}, without labels or dimensions"><figcaption>${image.title} · no part letters or dimension overlays</figcaption></figure>`).join('')}</div>
