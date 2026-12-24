@@ -95,10 +95,40 @@
   #cutplan .boardWrap { margin: 16px 0; }
   #cutplan .boardTitle { font-size: 13px; color: #9a9aa4; margin-bottom: 4px; }
   #cutplan svg { width: 100%; height: auto; background: #202027; border-radius: 6px; }
+  #engineeringReport {
+    position: fixed; inset: 0; z-index: 9; display: none; overflow-y: auto;
+    background: #17171c; color: #d6d6dd; font: 14px/1.5 system-ui, sans-serif;
+    padding: 22px 28px 60px;
+  }
+  #engineeringReport.open { display: block; }
+  #engineeringReport h2, #engineeringReport h3 { color: #fff; }
+  #engineeringReport h2 { margin: 0 0 2px; }
+  #engineeringReport h3 { margin: 22px 0 8px; }
+  #engineeringReport .meta { color: #9a9aa4; margin-bottom: 14px; font-size: 13px; }
+  #engineeringReport .reportBtns { float: right; display: flex; gap: 8px; }
+  #engineeringReport button {
+    color: #cfcfd6; background: rgba(255,255,255,.07); border: 1px solid #3a3a44;
+    padding: 8px 14px; border-radius: 10px; cursor: pointer; font: inherit;
+  }
+  #engineeringReport .viewsGrid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  }
+  #engineeringReport figure { margin: 0; }
+  #engineeringReport figure img { width: 100%; background: #202027; border-radius: 6px; }
+  #engineeringReport figcaption { color: #9a9aa4; font-size: 12px; }
+  #engineeringReport table { width: 100%; border-collapse: collapse; margin: 10px 0 24px; }
+  #engineeringReport th, #engineeringReport td {
+    text-align: left; vertical-align: top; padding: 5px 12px 5px 0;
+    border-bottom: 1px solid #2c2c33; font-size: 13px;
+  }
+  #engineeringReport th { color: #9a9aa4; font-weight: 600; }
+  #engineeringReport .notes { padding-left: 20px; }
+  #engineeringReport .caution { border-left: 3px solid #b0622d; padding: 8px 12px; background: rgba(176,98,45,.12); }
   @media print {
     html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
-    body > *:not(#cutplan) { display: none !important; }
-    #cutplan { position: static; background: #fff; color: #111; padding: 0; overflow: visible; }
+    body:not([data-print-target="engineering"]) > *:not(#cutplan) { display: none !important; }
+    body[data-print-target="engineering"] > *:not(#engineeringReport) { display: none !important; }
+    #cutplan, #engineeringReport { position: static; background: #fff; color: #111; padding: 0; overflow: visible; }
     #cutplan.open { display: block; }
     #cutplan h2 { color: #000; }
     #cutplan .meta, #cutplan .boardTitle, #cutplan th { color: #444; }
@@ -110,6 +140,15 @@
     #cutplan .stockCfg { color: #444; }
     #cutplan .stockCfg input[type=number] { border: none; background: none; color: #111; padding: 0; width: 3em; }
     #cutplan .stockCfg label.adv { display: none; }
+    #engineeringReport.open { display: block; }
+    #engineeringReport h2, #engineeringReport h3 { color: #000; }
+    #engineeringReport .meta, #engineeringReport figcaption, #engineeringReport th { color: #444; }
+    #engineeringReport .reportBtns { display: none; }
+    #engineeringReport th, #engineeringReport td { border-bottom-color: #bbb; }
+    #engineeringReport .viewsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #engineeringReport figure, #engineeringReport tr, #engineeringReport .caution { break-inside: avoid; }
+    #engineeringReport figure img { background: #fff; border: 1px solid #999; border-radius: 0; }
+    #engineeringReport .caution { background: #f5f0e9; }
   }
   @media (max-width: 640px) {
     #hud { font-size: 11px; padding: 8px 10px; right: 16px; }
@@ -117,6 +156,8 @@
     #variants { display: none; }      /* buttons replaced by the dropdown */
     #variantSel { display: block; }
     #partsPanel { left: 12px; bottom: 100px; font-size: 12px; max-height: 40vh; }
+    #engineeringReport { padding: 16px 12px 40px; }
+    #engineeringReport .viewsGrid { grid-template-columns: 1fr; }
     #views { bottom: 12px; font-size: 12px; }
     #views button { padding: 7px 10px; }
   }
@@ -143,10 +184,12 @@
   <button id="dimBtn">📏 Dimensions</button>
   <button id="partsBtn">🔠 Parts</button>
   <button id="planBtn">🪚 Cut plan</button>
+  <button id="engineeringBtn">🖨 Engineering print</button>
   <button id="photoBtn">📷 Photo</button>
 </div>
 <div id="partsPanel"></div>
 <div id="cutplan"></div>
+<div id="engineeringReport"></div>
 <div id="photo"><img src="picture.jpeg" alt="Original product photo of the hall tree"></div>
 
 <script type="importmap">
@@ -979,6 +1022,129 @@ function setPlan(on) {
 }
 planBtn.onclick = () => setPlan(!planOn);
 setPlan(new URLSearchParams(location.search).get('plan') === '1');
+
+// ---------- engineering print sheet ----------
+const engineeringEl = document.getElementById('engineeringReport');
+const engineeringBtn = document.getElementById('engineeringBtn');
+
+function engineeringSnapshots(model) {
+  const W = 900, H = 740, target = new THREE.Vector3(0, 0.92, 0);
+  const visibility = MODELS.map(m => ({
+    unit: m.unit.visible,
+    dims: m.unit.userData.dims.visible,
+    chips: m.unit.userData.chips.visible,
+    parts: m.unit.userData.parts.map(p => ({
+      hidden: p.hidden,
+      meshes: p.meshes.map(mesh => mesh.visible),
+      chips: p.chips.map(chip => chip.visible),
+    })),
+    drawers: m.unit.userData.drawers.map(drawer => drawer.position.z),
+  }));
+  const views = [
+    { title: 'Front elevation', direction: [0, 0, 5] },
+    { title: 'Right elevation', direction: [5, 0, 0] },
+    { title: 'Isometric assembly', direction: [2.6, 1.7, 3.4] },
+  ];
+  const images = [];
+
+  try {
+    MODELS.forEach((m, i) => {
+      m.unit.visible = m === model;
+      m.unit.userData.dims.visible = m === model;
+      m.unit.userData.chips.visible = m === model;
+      m.unit.userData.parts.forEach(p => {
+        p.hidden = false;
+        p.meshes.forEach(mesh => { mesh.visible = true; });
+        p.chips.forEach(chip => { chip.visible = true; });
+      });
+      m.unit.userData.drawers.forEach(drawer => { drawer.position.z = 0; });
+    });
+
+    const cam = new THREE.OrthographicCamera(-1.45, 1.45, 1.19, -1.19, 0.1, 100);
+    renderer.setSize(W, H, false);
+    for (const view of views) {
+      cam.position.copy(target).add(new THREE.Vector3(...view.direction));
+      cam.lookAt(target);
+      cam.updateProjectionMatrix();
+      renderer.render(scene, cam);
+      images.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
+    }
+  } finally {
+    MODELS.forEach((m, i) => {
+      const state = visibility[i];
+      m.unit.visible = state.unit;
+      m.unit.userData.dims.visible = state.dims;
+      m.unit.userData.chips.visible = state.chips;
+      m.unit.userData.parts.forEach((p, j) => {
+        p.hidden = state.parts[j].hidden;
+        p.meshes.forEach((mesh, k) => { mesh.visible = state.parts[j].meshes[k]; });
+        p.chips.forEach((chip, k) => { chip.visible = state.parts[j].chips[k]; });
+      });
+      m.unit.userData.drawers.forEach((drawer, j) => { drawer.position.z = state.drawers[j]; });
+    });
+    renderer.setSize(innerWidth, innerHeight, false);
+  }
+  return images;
+}
+
+function renderEngineeringReport() {
+  const model = MODELS.find(m => m.unit.visible);
+  const parts = model.unit.userData.parts;
+  const images = engineeringSnapshots(model);
+  const widthCm = Math.round(model.wTop * 100);
+  const notes = [
+    'The diagonal and back legs are separate members with a daylight gap. A modeled joint block bridges them above the shelf and has visible dowel caps; dowel fit and any glue or fastener specification are not defined.',
+    'The top shelf sits between the legs, with a back rail between the back legs. The part schedule lists nominal stock blanks; shaped leg profiles and miter/crown cuts are not provided as templates.',
+    model.legBar
+      ? 'The hanging member is modeled as a round wooden bar between the diagonal legs.'
+      : 'The hanging member is a bent chrome tube; it is not included in the wood cut schedule and its bending/tooling details are not specified.',
+    model.openBottom
+      ? `The upper drawer housing sits above an open cubby${model.noBack ? ' without a cubby back' : ' with a modeled back panel'}${model.noSides ? ' and without cabinet side panels' : ' with continuous cabinet side panels'}.`
+      : 'The cabinet is modeled with side and back panels, a mid shelf, and a center divider for the drawers.',
+    model.slatted
+      ? 'The lower shelf is a frame with six modeled slats.'
+      : 'The lower section uses a solid bottom/shelf board.',
+    'Drawer boxes are modeled with light paulownia sides, backs, and bottoms. Drawer slides and attachment hardware are not modeled.',
+  ];
+  const rows = [];
+  for (const p of parts) {
+    if (!p.cuts.length) continue;
+    const sizes = new Map();
+    for (const cut of p.cuts) {
+      const key = cut.join(' × ');
+      sizes.set(key, (sizes.get(key) || 0) + 1);
+    }
+    rows.push(`<tr><td><span class="pletter" style="background:${colorFor(p.letter)}">${p.letter}</span>${p.name}</td>` +
+      `<td>${[...sizes].map(([size, qty]) => `${size} × ${qty}`).join('<br>')}</td>` +
+      `<td>${p.grain ? 'Keep matched grain sequence' : '—'}</td></tr>`);
+  }
+
+  engineeringEl.innerHTML = `<div class="reportBtns">
+      <button id="engineeringPrintBtn">🖨 Print</button>
+      <button id="engineeringCloseBtn">✕ Close</button></div>
+    <h2>Engineering print — ${model.name}</h2>
+    <div class="meta">Cherry wood hall tree · overall ${widthCm} × 43 × 179 cm · nominal dimensions in cm · generated ${new Date().toLocaleDateString()}</div>
+    <div class="viewsGrid">${images.map(image => `<figure><img src="${image.src}" alt="${image.title} with part letters and dimensions"><figcaption>${image.title} · part letters and overall dimensions shown</figcaption></figure>`).join('')}</div>
+    <h3>Part and stock schedule</h3>
+    <p>Cut sizes are nominal stock blanks (length × width × thickness), in cm; quantity is shown after ×. Verify profile cuts and final fit before machining.</p>
+    <table><thead><tr><th>Part</th><th>Blank size × quantity</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <h3>Assembly and joinery notes</h3>
+    <ul class="notes">${notes.map(note => `<li>${note}</li>`).join('')}</ul>
+    <p class="caution"><strong>Fabrication limitation:</strong> Joint tolerances, connection hardware, material grades, load ratings, and installation details are not defined by this 3D model. Confirm those details before building.</p>`;
+  engineeringEl.classList.add('open');
+  document.getElementById('engineeringPrintBtn').onclick = () => {
+    document.body.dataset.printTarget = 'engineering';
+    window.print();
+  };
+  document.getElementById('engineeringCloseBtn').onclick = () => engineeringEl.classList.remove('open');
+}
+
+engineeringBtn.onclick = () => {
+  renderEngineeringReport();
+  document.body.dataset.printTarget = 'engineering';
+  window.print();
+};
+window.addEventListener('afterprint', () => { delete document.body.dataset.printTarget; });
 
 // ---------- camera view presets ----------
 const VIEWS = {
