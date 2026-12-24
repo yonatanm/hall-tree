@@ -1036,6 +1036,7 @@ function engineeringSnapshots(model) {
     parts: m.unit.userData.parts.map(p => ({
       hidden: p.hidden,
       meshes: p.meshes.map(mesh => mesh.visible),
+      positions: p.meshes.map(mesh => mesh.position.clone()),
       chips: p.chips.map(chip => chip.visible),
     })),
     drawers: m.unit.userData.drawers.map(drawer => drawer.position.z),
@@ -1045,7 +1046,42 @@ function engineeringSnapshots(model) {
     { title: 'Right elevation', direction: [5, 0, 0] },
     { title: 'Isometric assembly', direction: [2.6, 1.7, 3.4] },
   ];
+  const detailViews = [
+    {
+      title: 'Leg bridge block and dowel caps',
+      target: [-model.wTop / 2 + 0.035, 1.70, -0.13],
+      direction: [-1.4, 0.45, 3],
+      halfHeight: 0.34,
+    },
+    {
+      title: 'Top shelf and back-rail connection',
+      target: [model.wTop / 2 - 0.035, 1.67, -0.15],
+      direction: [1.5, 0.5, 3],
+      halfHeight: 0.34,
+    },
+    {
+      title: 'Cabinet side, shelf, and divider joints',
+      target: [model.wTop / 2 - 0.12, 0.43, 0.02],
+      direction: [2.4, 0.35, 3],
+      halfHeight: 0.42,
+    },
+    {
+      title: 'Drawer box construction · drawers extended',
+      target: [0, 0.39, 0.43],
+      direction: [0.7, 0.25, 3],
+      halfHeight: 0.42,
+      openDrawers: true,
+    },
+    {
+      title: 'Cabinet back panel and shelf joints',
+      target: [0, 0.45, -0.18],
+      direction: [0.25, 0.2, -4],
+      halfHeight: 0.44,
+    },
+  ];
   const images = [];
+  const details = [];
+  const cabinetViews = [];
 
   try {
     MODELS.forEach((m, i) => {
@@ -1069,6 +1105,74 @@ function engineeringSnapshots(model) {
       renderer.render(scene, cam);
       images.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
     }
+
+    model.unit.userData.dims.visible = false;
+    model.unit.userData.chips.visible = false;
+    const detailCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    for (const view of detailViews) {
+      model.unit.userData.drawers.forEach(drawer => {
+        drawer.position.z = view.openDrawers ? 0.30 : 0;
+      });
+      const aspect = W / H;
+      detailCam.top = view.halfHeight;
+      detailCam.bottom = -view.halfHeight;
+      detailCam.left = -view.halfHeight * aspect;
+      detailCam.right = view.halfHeight * aspect;
+      const detailTarget = new THREE.Vector3(...view.target);
+      detailCam.position.copy(detailTarget).add(new THREE.Vector3(...view.direction));
+      detailCam.lookAt(detailTarget);
+      detailCam.updateProjectionMatrix();
+      renderer.render(scene, detailCam);
+      details.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
+    }
+
+    const cabinetPart = name => [
+      'Cabinet top board', 'Cabinet bottom board', 'Bottom shelf board',
+      'Cabinet side panel', 'Cabinet back panel', 'Cubby back panel',
+      'Drawer floor board', 'Drawer mid shelf', 'Drawer divider',
+      'Shelf frame rail (side)', 'Shelf frame rail (front/back)', 'Shelf slat',
+    ].includes(name);
+    const drawerPart = name => name.startsWith('Drawer front') || name.startsWith('Drawer box');
+    const cabinetIndex = MODELS.indexOf(model);
+    const cabinetOriginal = visibility[cabinetIndex];
+    const cabinetCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    const cabinetTarget = new THREE.Vector3(0, 0.34, 0);
+    const cabinetOptions = [
+      { title: 'Drawer cabinet subassembly · drawers extended', assembled: true },
+      { title: 'Drawer cabinet · exploded case panels', assembled: false, exploded: true },
+    ];
+
+    for (const view of cabinetOptions) {
+      model.unit.userData.parts.forEach((p, i) => {
+        p.meshes.forEach((mesh, j) => {
+          mesh.position.copy(cabinetOriginal.parts[i].positions[j]);
+          mesh.visible = cabinetPart(p.name) || (view.assembled && drawerPart(p.name));
+          if (view.exploded && cabinetPart(p.name)) {
+            const name = p.name;
+            const x = mesh.position.x;
+            if (name === 'Cabinet top board') mesh.position.y += 0.14;
+            else if (name === 'Cabinet bottom board' || name === 'Bottom shelf board') mesh.position.y -= 0.10;
+            else if (name === 'Cabinet side panel') mesh.position.x += Math.sign(x || 1) * 0.12;
+            else if (name.includes('back panel')) mesh.position.z -= 0.16;
+            else if (name === 'Drawer divider') mesh.position.x += 0.10;
+            else if (name.includes('shelf') || name.includes('Shelf')) mesh.position.y += mesh.position.y > 0.25 ? 0.08 : -0.07;
+          }
+        });
+      });
+      model.unit.userData.drawers.forEach(drawer => {
+        drawer.position.z = view.assembled ? 0.30 : 0;
+      });
+      cabinetCam.top = 0.68;
+      cabinetCam.bottom = -0.68;
+      cabinetCam.left = -0.68 * W / H;
+      cabinetCam.right = 0.68 * W / H;
+      const direction = new THREE.Vector3(2.2, 1.15, 3.2);
+      cabinetCam.position.copy(cabinetTarget).add(direction);
+      cabinetCam.lookAt(cabinetTarget);
+      cabinetCam.updateProjectionMatrix();
+      renderer.render(scene, cabinetCam);
+      cabinetViews.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
+    }
   } finally {
     MODELS.forEach((m, i) => {
       const state = visibility[i];
@@ -1077,20 +1181,23 @@ function engineeringSnapshots(model) {
       m.unit.userData.chips.visible = state.chips;
       m.unit.userData.parts.forEach((p, j) => {
         p.hidden = state.parts[j].hidden;
-        p.meshes.forEach((mesh, k) => { mesh.visible = state.parts[j].meshes[k]; });
+        p.meshes.forEach((mesh, k) => {
+          mesh.visible = state.parts[j].meshes[k];
+          mesh.position.copy(state.parts[j].positions[k]);
+        });
         p.chips.forEach((chip, k) => { chip.visible = state.parts[j].chips[k]; });
       });
       m.unit.userData.drawers.forEach((drawer, j) => { drawer.position.z = state.drawers[j]; });
     });
     renderer.setSize(innerWidth, innerHeight, false);
   }
-  return images;
+  return { images, details, cabinetViews };
 }
 
 function renderEngineeringReport() {
   const model = MODELS.find(m => m.unit.visible);
   const parts = model.unit.userData.parts;
-  const images = engineeringSnapshots(model);
+  const { images, details, cabinetViews } = engineeringSnapshots(model);
   const widthCm = Math.round(model.wTop * 100);
   const notes = [
     'The diagonal and back legs are separate members with a daylight gap. A modeled joint block bridges them above the shelf and has visible dowel caps; dowel fit and any glue or fastener specification are not defined.',
@@ -1125,6 +1232,12 @@ function renderEngineeringReport() {
     <h2>Engineering print — ${model.name}</h2>
     <div class="meta">Cherry wood hall tree · overall ${widthCm} × 43 × 179 cm · nominal dimensions in cm · generated ${new Date().toLocaleDateString()}</div>
     <div class="viewsGrid">${images.map(image => `<figure><img src="${image.src}" alt="${image.title} with part letters and dimensions"><figcaption>${image.title} · part letters and overall dimensions shown</figcaption></figure>`).join('')}</div>
+    <h3>Unmarked joinery details</h3>
+    <p>These close-ups omit part letters and dimension overlays to make the modeled connections easier to inspect.</p>
+    <div class="viewsGrid">${details.map(image => `<figure><img src="${image.src}" alt="${image.title}, without labels or dimensions"><figcaption>${image.title} · no part letters or dimension overlays</figcaption></figure>`).join('')}</div>
+    <h3>Drawer cabinet as a separate subassembly</h3>
+    <p>The first view isolates the cabinet from the hall-tree frame; the second spreads the modeled case panels apart. These show part relationships only—the model does not specify fasteners or joint tolerances.</p>
+    <div class="viewsGrid">${cabinetViews.map(image => `<figure><img src="${image.src}" alt="${image.title}, without labels or dimensions"><figcaption>${image.title} · no part letters or dimension overlays</figcaption></figure>`).join('')}</div>
     <h3>Part and stock schedule</h3>
     <p>Cut sizes are nominal stock blanks (length × width × thickness), in cm; quantity is shown after ×. Verify profile cuts and final fit before machining.</p>
     <table><thead><tr><th>Part</th><th>Blank size × quantity</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table>
