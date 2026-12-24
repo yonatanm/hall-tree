@@ -465,6 +465,7 @@ function buildModel(wTop, opts = {}) {
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.007, 12), cherryDark);
         cap.rotation.z = Math.PI / 2;
         cap.position.set(sx * (xLeg + LEG_X / 2), yBlk, zc);
+        cap.userData.engineeringPart = 'Leg joint block';
         unit.add(cap);
       }
     }
@@ -554,6 +555,7 @@ function buildModel(wTop, opts = {}) {
     const gv = new THREE.Mesh(
       new THREE.BoxGeometry(Math.min(0.14, w * 0.4), 0.014, 0.009), grooveMat);
     gv.position.set(0, DRAWER_H / 2 - 0.032, zF + 0.0045);
+    gv.userData.engineeringPart = 'Drawer front';
     g.add(gv);
     // the box behind the front: two sides, a back, a bottom — light
     // paulownia (桐木) like the original's drawer interior
@@ -1047,33 +1049,51 @@ function engineeringSnapshots(model) {
     {
       title: 'Leg bridge block and dowel caps',
       target: [-model.wTop / 2 + 0.035, 1.70, -0.13],
-      direction: [-1.4, 0.45, 3],
-      halfHeight: 0.34,
+      direction: [-0.8, 0.28, 1],
+      halfHeight: 0.12,
+      show: name => /Front leg|Back leg|Leg joint block/.test(name),
+      focus: name => /Leg joint block/.test(name),
     },
     {
       title: 'Top shelf and back-rail connection',
       target: [model.wTop / 2 - 0.035, 1.67, -0.15],
-      direction: [1.5, 0.5, 3],
-      halfHeight: 0.34,
+      direction: [0.8, 0.3, 1],
+      halfHeight: 0.13,
+      show: name => /Top shelf|Back rail|Front leg|Back leg/.test(name),
+      focus: name => /Top shelf|Back rail/.test(name),
     },
     {
-      title: 'Cabinet side, shelf, and divider joints',
-      target: [model.wTop / 2 - 0.12, 0.43, 0.02],
-      direction: [2.4, 0.35, 3],
-      halfHeight: 0.42,
+      title: 'Cabinet top, side, and back panel corner',
+      target: [model.wTop / 2 - 0.14, 0.46, -0.16],
+      direction: [1.2, 0.45, -1.5],
+      halfHeight: 0.16,
+      show: name => /Cabinet top board|Cabinet side panel|Cabinet back panel/.test(name),
+      focus: name => /Cabinet top board|Cabinet side panel/.test(name),
     },
     {
-      title: 'Drawer box construction · drawers extended',
+      title: 'Drawer box and front assembly',
       target: [0, 0.39, 0.43],
-      direction: [0.7, 0.25, 3],
-      halfHeight: 0.42,
+      direction: [0.45, 0.2, 1.3],
+      halfHeight: 0.19,
       openDrawers: true,
+      show: name => name.startsWith('Drawer front') || name.startsWith('Drawer box'),
+      focus: name => name.startsWith('Drawer box'),
     },
     {
-      title: 'Cabinet back panel and shelf joints',
-      target: [0, 0.45, -0.18],
-      direction: [0.25, 0.2, -4],
-      halfHeight: 0.44,
+      title: 'Drawer divider and mid-shelf connection',
+      target: [0, 0.30, 0.02],
+      direction: [1.2, 0.45, 1.6],
+      halfHeight: 0.16,
+      show: name => /Cabinet side panel|Cabinet back panel|Drawer mid shelf|Drawer divider/.test(name),
+      focus: name => /Drawer mid shelf|Drawer divider/.test(name),
+    },
+    {
+      title: 'Cabinet bottom and side panel corner',
+      target: [model.wTop / 2 - 0.14, 0.12, -0.16],
+      direction: [1.1, 0.35, -1.5],
+      halfHeight: 0.14,
+      show: name => /Cabinet bottom board|Bottom shelf board|Cabinet side panel|Cabinet back panel/.test(name),
+      focus: name => /Cabinet bottom board|Bottom shelf board/.test(name),
     },
   ];
   const images = [];
@@ -1087,8 +1107,9 @@ function engineeringSnapshots(model) {
   const originalClearAlpha = renderer.getClearAlpha();
   const originalFloorVisibility = floor.visible;
 
-  function applyDrawingStyle(focusPart = null) {
+  function applyDrawingStyle(focusPart = null, showParts = null) {
     for (const drawing of drawingMaterials) {
+      drawing.mesh.visible = !showParts || showParts(drawing.partName);
       const focused = !focusPart || focusPart(drawing.partName);
       drawing.material.color.set(focused ? 0xffffff : 0xe4e4e4);
       drawing.outline.material.color.set(focused ? 0x222222 : 0x999999);
@@ -1125,8 +1146,13 @@ function engineeringSnapshots(model) {
       const outline = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), lineMaterial);
       outline.renderOrder = 2;
       mesh.add(outline);
-      drawingMaterials.push({ material, outline, partName: partNames.get(mesh) || '' });
-      outlines.push({ mesh, material: mesh.material, outline });
+      drawingMaterials.push({
+        mesh,
+        material,
+        outline,
+        partName: partNames.get(mesh) || mesh.userData.engineeringPart || '',
+      });
+      outlines.push({ mesh, material: mesh.material, visible: mesh.visible, outline });
       mesh.material = material;
     });
 
@@ -1144,15 +1170,8 @@ function engineeringSnapshots(model) {
     model.unit.userData.dims.visible = false;
     model.unit.userData.chips.visible = false;
     const detailCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    const detailFocus = [
-      name => /Front leg|Back leg|Leg joint block|Coat peg/.test(name),
-      name => /Top shelf|Back rail|Front leg|Back leg/.test(name),
-      name => /Cabinet|Drawer|shelf|Shelf/.test(name),
-      name => name.startsWith('Drawer front') || name.startsWith('Drawer box'),
-      name => /Cabinet back panel|Drawer floor board|Drawer mid shelf|Bottom shelf board|Cabinet bottom board/.test(name),
-    ];
-    for (const [i, view] of detailViews.entries()) {
-      applyDrawingStyle(detailFocus[i]);
+    for (const view of detailViews) {
+      applyDrawingStyle(view.focus, view.show);
       model.unit.userData.drawers.forEach(drawer => {
         drawer.position.z = view.openDrawers ? 0.30 : 0;
       });
@@ -1202,7 +1221,8 @@ function engineeringSnapshots(model) {
           }
         });
       });
-      applyDrawingStyle(name => cabinetPart(name) || (view.assembled && drawerPart(name)));
+      const cabinetVisible = name => cabinetPart(name) || (view.assembled && drawerPart(name));
+      applyDrawingStyle(cabinetVisible, cabinetVisible);
       model.unit.userData.drawers.forEach(drawer => {
         drawer.position.z = view.assembled ? 0.30 : 0;
       });
@@ -1218,8 +1238,9 @@ function engineeringSnapshots(model) {
       cabinetViews.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
     }
   } finally {
-    for (const { mesh, material, outline } of outlines) {
+    for (const { mesh, material, visible, outline } of outlines) {
       mesh.material = material;
+      mesh.visible = visible;
       mesh.remove(outline);
       outline.geometry.dispose();
       outline.material.dispose();
