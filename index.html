@@ -312,11 +312,14 @@ const CAB_TOP = BASE_H + DRAWER_H * 2 + 0.03;  // ≈0.49 — cabinet top surfac
 // and one with an open cubby in place of the bottom drawer.
 // Models are numbered (letters are reserved for the parts).
 // The first entry is the default; ones without `featured` sit behind "More models".
+// simple = no gap beside the legs, and one size rule for the whole piece:
+//   every board is 2cm thick · legs are two boards thick, 4 × 6cm
+//   every stick (frame, stretchers, slats) is 4 × 2cm
 const MODELS = [
-  { id: '8', name: 'Model 8 · 100cm open + bar', wTop: 1.04, openBottom: true, noBack: true, legBar: true, slatted: true, cabDepth: 0.40, featured: true },
+  { id: '8', name: 'Model 8 · 100cm open + bar', wTop: 1.00, simple: true, openBottom: true, noBack: true, legBar: true, slatted: true, cabDepth: 0.40, featured: true },
   // Model 9: Model 8's layout as a "fine piece", in three design languages (see STYLES)
   ...[['a', 'Japanese-Danish'], ['b', 'Mid-century'], ['c', 'Craftsman']].map(([style, label]) => ({
-    id: `9${style}`, name: `Model 9${style.toUpperCase()} · ${label}`, wTop: 1.04, openBottom: true, noBack: true,
+    id: `9${style}`, name: `Model 9${style.toUpperCase()} · ${label}`, wTop: 1.00, simple: true, openBottom: true, noBack: true,
     legBar: true, slatted: true, cabDepth: 0.40, featured: true, style,
   })),
   { id: '1', name: 'Model 1 · 80cm',  wTop: 0.84 },
@@ -396,7 +399,6 @@ const STYLES = {
   b: { edge: 0.006, segs: 5, taper: [0.020, 0.026], curve: 'bow',   lift: 0.022, accent: 0x8f4d2a },
   c: { edge: 0.004, segs: 1, taper: [0, 0],         curve: 'cloud', lift: 0.016, accent: 0x8f4d2a },
 };
-const GAP = 0.004;   // the one reveal used around the drawer fronts and beside the legs
 
 // tileable grain, 1.2m along × 0.3m across; tinted by each material's color
 const grainTex = (() => {
@@ -488,6 +490,8 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
+
+const fmtCm = v => `${+(v * 100).toFixed(1)}cm`;
 
 function makeLabel(text) {
   const pad = 14, fh = 44;
@@ -633,14 +637,17 @@ function buildModel(wTop, opts = {}) {
   // Side view: the BACK leg is a vertical flat plank running the FULL
   // 179cm — its top sticks up ABOVE the shelf. The slanted FRONT plank
   // rises from the front of the 43cm footprint toward the top.
-  const LEG_X   = 0.035;                          // plank thickness (x)
-  const BACK_D  = 0.07;                           // back leg depth (z)
-  const FRONT_D = 0.055;                          // front leg depth (z)
-  const SHELF_T = 0.03;
+  const LEG_X   = opts.simple ? 0.04 : 0.035;                          // plank thickness (x)
+  const BACK_D  = opts.simple ? 0.06 : 0.07;                           // back leg depth (z)
+  const FRONT_D = opts.simple ? 0.06 : 0.055;                          // front leg depth (z)
+  const SHELF_T = opts.simple ? 0.02 : 0.03;
   const Z_BACK  = -(D_BOTTOM / 2 - BACK_D / 2);   // vertical back leg center
   const xLeg  = wTop / 2 - LEG_X / 2;
+  const T_RAIL = opts.simple ? 0.02 : 0.022;
+  // bars let into the legs: 2cm deep at each end on the simple models
+  const L_BAR = opts.simple ? wTop - 2 * LEG_X + 0.04 : xLeg * 2;
 
-  const BACKRAIL_H = 0.075;                       // wooden back rail between leg tops
+  const BACKRAIL_H = opts.simple ? 0.08 : 0.075;                       // wooden back rail between leg tops
   const SHELF_TOP = H_TOTAL - 0.03 - BACKRAIL_H; // back rail stays under the slanted leg tops
   const SHELF_BOT = SHELF_TOP - SHELF_T;
 
@@ -733,7 +740,7 @@ function buildModel(wTop, opts = {}) {
   // members just ABOVE the shelf, doweled into both — daylight shows
   // above it (between the tips) and below it (the long window)
   {
-    const blkH = 0.05;
+    const blkH = opts.simple ? 0.06 : 0.05;
     const yBlk = SHELF_TOP + 0.03;             // block center, above the shelf
     const zRearD = zr0 - tanT * yBlk;          // diagonal rear face at that height
     const pBlk = part('Leg joint block');
@@ -767,20 +774,20 @@ function buildModel(wTop, opts = {}) {
       if (st) {
         // (radius, distance from the leg) — a flared pin, a turned knob, a square pin
         const turned = {
-          a: [[0, -0.005], [0.0065, -0.005], [0.006, 0.02], [0.0075, 0.045], [0.0105, 0.060], [0.0095, 0.0625], [0, 0.0635]],
-          b: [[0, -0.005], [0.007, -0.005], [0.0055, 0.018], [0.0065, 0.032], [0.0125, 0.040], [0.0145, 0.048], [0.012, 0.055], [0.006, 0.059], [0, 0.060]],
+          a: [[0, -0.005], [0.0065, -0.005], [0.006, 0.02], [0.0075, 0.045], [0.010, 0.061], [0.009, 0.064], [0, 0.065]],
+          b: [[0, -0.005], [0.007, -0.005], [0.0055, 0.018], [0.0065, 0.032], [0.0125, 0.040], [0.015, 0.048], [0.012, 0.055], [0.006, 0.059], [0, 0.060]],
         }[opts.style];
         const m = turned
           ? solid(new THREE.LatheGeometry(turned.map(q => new THREE.Vector2(...q)), 28), cherry, 0, y, z)
-          : box(0.016, 0.060, 0.016, cherry, 0, y, z);
+          : box(0.015, 0.060, 0.015, cherry, 0, y, z);
         if (turned) m.geometry.userData.outline =   // coarse twin, so the drawings show its shape
           new THREE.LatheGeometry(turned.map(q => new THREE.Vector2(...q)), 8);
         else for (const g of [m.geometry, m.geometry.userData.outline]) g.translate(0, 0.025, 0);
         m.position.x = sx * (xLeg + LEG_X / 2);
         m.rotation.z = -sx * (Math.PI / 2 - Math.atan(tanT));   // tilted up at the legs' own angle
-        const len = opts.style === 'a' ? 0.0685 : 0.065;
+        const len = { a: 0.07, b: 0.065, c: 0.06 }[opts.style];
         reg(pPeg, m, opts.style === 'c' ? [len, 0.02, 0.02] : [len, 0.03, 0.03], [['Length', len],
-          opts.style === 'c' ? ['Square', 0.016] : ['Largest diameter', opts.style === 'a' ? 0.021 : 0.029]]);
+          opts.style === 'c' ? ['Square', 0.015] : ['Largest diameter', opts.style === 'a' ? 0.02 : 0.03]]);
         return;
       }
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.0095, 0.055, 12), cherryDark);
@@ -802,16 +809,16 @@ function buildModel(wTop, opts = {}) {
   const Z_SHELF = -D_BOTTOM / 2 + D_TOP / 2;
   if (st) {
     const w = wTop - 2 * LEG_X;
-    const pts = opts.style === 'c' ? thinFront(D_TOP, SHELF_T, SHELF_T, 0.001) : thinFront(D_TOP, SHELF_T, 0.014, 0.08);
+    const pts = opts.style === 'c' ? thinFront(D_TOP, SHELF_T, SHELF_T, 0.001) : thinFront(D_TOP, SHELF_T, 0.014, 0.06);
     reg(part('Top shelf'), boardX(w, pts, cherryLite, SHELF_BOT + SHELF_T / 2, Z_SHELF), [w, D_TOP, SHELF_T]);
-    reg(part('Back rail'), shapedRail(w, BACKRAIL_H, 0.022, 'top', cherry,
-      SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.011), [w, BACKRAIL_H, 0.022]);
+    reg(part('Back rail'), shapedRail(w, BACKRAIL_H, 0.02, 'top', cherry,
+      SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.01), [w, BACKRAIL_H, 0.02]);
   } else {
   reg(part('Top shelf'),
     box(wTop - 2 * LEG_X, SHELF_T, D_TOP, cherryLite, 0, SHELF_BOT + SHELF_T / 2, Z_SHELF));
   // wooden back rail spanning between the leg tops
   reg(part('Back rail'),
-    box(wTop - 2 * LEG_X, BACKRAIL_H, 0.022, cherry, 0, SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.011));
+    box(wTop - 2 * LEG_X, BACKRAIL_H, T_RAIL, cherry, 0, SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + T_RAIL / 2));
   }
 
   // ---------- clothes rail, 10.5cm under the shelf ----------
@@ -821,20 +828,20 @@ function buildModel(wTop, opts = {}) {
     const railY = SHELF_BOT - SHELF_GAP;
     const zBar = zr0 - tanT * railY + wH / 2;   // diagonal plank center here
     const metal = opts.style === 'b';
-    const rBar = metal ? 0.010 : 0.014;
-    let barGeo = new THREE.CylinderGeometry(rBar, rBar, xLeg * 2, opts.style === 'c' ? 8 : 20);
+    const rBar = metal ? 0.010 : opts.simple ? 0.015 : 0.014;
+    let barGeo = new THREE.CylinderGeometry(rBar, rBar, L_BAR, opts.style === 'c' ? 8 : 20);
     if (opts.style === 'c') {   // octagonal: flat facets
       barGeo = barGeo.toNonIndexed();
       barGeo.computeVertexNormals();
     }
-    if (st) barGeo.userData.outline = new THREE.CylinderGeometry(rBar, rBar, xLeg * 2, 8);
+    if (st) barGeo.userData.outline = new THREE.CylinderGeometry(rBar, rBar, L_BAR, 8);
     const bar = new THREE.Mesh(barGeo, metal ? st.brassMat : cherryDark);
     bar.rotation.z = Math.PI / 2;
     bar.position.set(0, railY, zBar);
     bar.castShadow = true;
     if (metal) {
       const rail = { name: 'Hanging rail (brass)', meshes: [bar], chips: [], cuts: [], trim: [], hidden: false,
-        size: [['Length', xLeg * 2], ['Diameter', rBar * 2]] };
+        size: [['Length', L_BAR], ['Diameter', rBar * 2]] };
       extras.push(rail);
       unit.add(bar);
       for (const sx of [-1, 1]) {   // collars where it enters the legs
@@ -843,8 +850,8 @@ function buildModel(wTop, opts = {}) {
         collar.rotation.z = Math.PI / 2;
         trim(rail, collar);
       }
-    } else unit.add(reg(part('Hanging bar (wood)'), bar, [xLeg * 2, 0.03, 0.03],
-      [['Length', xLeg * 2], ['Diameter', 0.028]]));
+    } else unit.add(reg(part('Hanging bar (wood)'), bar, [L_BAR, 0.03, 0.03],
+      [['Length', L_BAR], ['Diameter', rBar * 2]]));
   } else {
     // chrome tube bent into a wide U, ends curving up into the shelf
     const railY = SHELF_BOT - SHELF_GAP;
@@ -873,9 +880,9 @@ function buildModel(wTop, opts = {}) {
   const barY = CAB_TOP + 1.195 * 0.58;   // within the 119.5cm open section
   if (st) {
     // centred in the back legs so it can run right through them as wedged tenons
-    const w = wTop - 2 * LEG_X, proud = opts.style === 'c' ? 0.008 : 0.0015;
+    const w = wTop - 2 * LEG_X, proud = opts.style === 'c' ? 0.01 : 0.0015;
     const pBar = part('Mid crossbar');
-    const full = w + 2 * (LEG_X + proud);
+    const full = w + 2 * LEG_X + (opts.style === 'c' ? 2 * proud : 0);   // A and B finish flush
     reg(pBar, shapedRail(w, BAR_H, 0.02, 'bottom', cherry, barY, Z_BACK), [full, BAR_H, 0.02],
       [['Length (with tenons)', full], ['Length (between legs)', w], ['Width', BAR_H], ['Thickness', 0.02]]);
     for (const sx of [-1, 1]) {
@@ -885,10 +892,14 @@ function buildModel(wTop, opts = {}) {
         trim(pBar, box(proud + 0.001, 0.0035, 0.012, st.accentMat, face, barY + dy, Z_BACK));
     }
   } else reg(part('Mid crossbar'),
-    box(xLeg * 2, BAR_H, 0.02, cherry, 0, barY, Z_BACK - BACK_D / 2 + 0.01));
+    box(L_BAR, BAR_H, 0.02, cherry, 0, barY, Z_BACK - BACK_D / 2 + 0.01));
 
   // ---------- drawer cabinet: two 18cm rows on a 10cm base ----------
-  const CAB_W = 2 * xLeg - LEG_X - 0.008;   // cabinet body fits BETWEEN the legs
+  const whole = opts.simple;
+  const CAB_W = 2 * xLeg - LEG_X - (whole ? 0 : 0.008);   // cabinet body fits BETWEEN the legs
+  // board thicknesses: 2cm case, 1cm back and drawer boxes on the simple models
+  const T_TOP = whole ? 0.02 : 0.022, T_CASE = whole ? 0.02 : 0.018, T_BACK = whole ? 0.01 : 0.014;
+  const T_BOX = whole ? 0.01 : 0.012, T_FRONT = whole ? 0.02 : 0.018;
   const CAB_D_STD = D_BOTTOM - 0.01;
   const CAB_D = opts.cabDepth || CAB_D_STD;
   // a shallower cabinet keeps its back where it is; only the front moves in
@@ -900,10 +911,10 @@ function buildModel(wTop, opts = {}) {
   const rowY = r => BASE_H + 0.02 + DRAWER_H * r + DRAWER_H / 2;
 
   // Model 9 fronts: inset with an even reveal, both cut from one board
-  const FRONT_H = DRAWER_H - 0.012 - 2 * GAP;
+  const FRONT_H = 0.165, FRONT_W = 0.435;   // leaves about 3mm all round
   let pPull = null;
   function styledFront(pFront, w, x, zF, g) {
-    const side = Math.sign(x), h = FRONT_H, T = 0.018;
+    const side = Math.sign(x), h = FRONT_H, T = T_FRONT;
     let front;
     if (opts.style === 'a') {
       // one shallow scoop shared by the pair, deepest where the fronts meet
@@ -920,19 +931,19 @@ function buildModel(wTop, opts = {}) {
       pPull = pPull || part('Drawer front pull');
       const zp = zF + T / 2;
       if (opts.style === 'b') {
-        const lens = new THREE.SphereGeometry(1, 40, 24).scale(0.062, 0.010, 0.013);
+        const lens = new THREE.SphereGeometry(1, 40, 24).scale(0.06, 0.010, 0.0125);
         lens.computeVertexNormals();
-        lens.userData.outline = new THREE.SphereGeometry(1, 8, 6).scale(0.062, 0.010, 0.013);
-        reg(pPull, solid(lens, cherry, 0, 0.022, zp + 0.013, g), [0.124, 0.026, 0.02]);
+        lens.userData.outline = new THREE.SphereGeometry(1, 8, 6).scale(0.06, 0.010, 0.0125);
+        reg(pPull, solid(lens, cherry, 0, 0.022, zp + 0.013, g), [0.12, 0.025, 0.02]);
         for (const dx of [-0.028, 0.028]) {
           const post = solid(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 16), st.brassMat, dx, 0.022, zp + 0.004, g);
           post.rotation.x = Math.PI / 2;
           trim(pPull, post);
         }
       } else {
-        reg(pPull, box(0.13, 0.022, 0.022, cherry, 0, 0.022, zp + 0.011, g));
+        reg(pPull, box(0.13, 0.02, 0.02, cherry, 0, 0.022, zp + 0.01, g));
         for (const dx of [-0.045, 0.045])
-          trim(pPull, box(0.008, 0.008, 0.003, st.accentMat, dx, 0.022, zp + 0.0225, g));
+          trim(pPull, box(0.008, 0.008, 0.003, st.accentMat, dx, 0.022, zp + 0.0205, g));
       }
     }
     front.userData.grain = { axis: 0, u0: x };   // grain runs on from one front to the next
@@ -944,69 +955,69 @@ function buildModel(wTop, opts = {}) {
   const boxMat = st ? cherry : paulownia, boxNote = st ? '' : ' · paulownia';
   const pBoxSide = part('Drawer box side' + boxNote);   // same size in every drawer
   function drawer(pFront, pBack, pBottom, w, x, y) {
-    const zF = CAB_D / 2 + (st ? -0.009 : 0.008);   // front's center: inset flush (Model 9) or overlaid
+    const zF = CAB_D / 2 + (st ? -T_FRONT / 2 : whole ? T_FRONT / 2 : 0.008);   // front's center: inset flush (Model 9) or overlaid
     const g = new THREE.Group();
     g.position.set(x, y, 0);
     cab.add(g);
     drawers.push(g);
     if (st) styledFront(pFront, w, x, zF, g);
-    else reg(pFront, box(w, DRAWER_H - 0.015, 0.018, cherryLite, 0, 0, zF, g));
+    else reg(pFront, box(w, DRAWER_H - 0.015, T_FRONT, cherryLite, 0, 0, zF, g));
     // routed finger groove under the front's top edge (no metal pulls)
     if (!st) {
     const gv = new THREE.Mesh(
       new THREE.BoxGeometry(Math.min(0.14, w * 0.4), 0.014, 0.009), grooveMat);
-    gv.position.set(0, DRAWER_H / 2 - 0.032, zF + 0.0045);
+    gv.position.set(0, DRAWER_H / 2 - 0.032, zF + T_FRONT / 2 - 0.004);
     gv.userData.engineeringPart = 'Drawer front';
     g.add(gv);
     pFront.trim.push(gv);
     }
     // the box behind the front: two sides, a back, a bottom — light
     // paulownia (桐木) like the original's drawer interior
-    const bw = w - 0.04, bd = CAB_D - 0.07, bh = DRAWER_H - 0.055;
-    const zB = zF - 0.009 - bd / 2;
+    const bw = w - 0.04, bd = CAB_D - 0.07, bh = whole ? 0.12 : DRAWER_H - 0.055;
+    const zB = zF - T_FRONT / 2 - bd / 2;
     for (const s of [-1, 1])
-      reg(pBoxSide, box(0.012, bh, bd, boxMat, s * (bw / 2 - 0.006), 0, zB, g));
+      reg(pBoxSide, box(T_BOX, bh, bd, boxMat, s * (bw - T_BOX) / 2, 0, zB, g));
     if (opts.style === 'c') {   // half-blind dovetails, visible when the drawer is open
       const n = 4, pitch = bh / n;
       for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
         const y0 = -bh / 2 + pitch * (i + 0.5);
         const pin = solid(new THREE.ExtrudeGeometry(polygon(
           [[0, y0 - 0.010], [0, y0 + 0.010], [0.012, y0 + 0.005], [0.012, y0 - 0.005]]),
-          { depth: 0.001, bevelEnabled: false }), st.accentMat, s * bw / 2 - 0.0005, 0, zF - 0.009, g);
+          { depth: 0.001, bevelEnabled: false }), st.accentMat, s * bw / 2 - 0.0005, 0, zF - T_FRONT / 2, g);
         pin.rotation.y = Math.PI / 2;
         trim(pFront, pin);
       }
     }
-    reg(pBack, box(bw - 0.024, bh, 0.012, boxMat, 0, 0, zB - bd / 2 + 0.006, g));
-    reg(pBottom, box(bw - 0.024, 0.01, bd - 0.024, boxMat, 0, -bh / 2 + 0.005, zB, g));
+    reg(pBack, box(bw - 2 * T_BOX, bh, T_BOX, boxMat, 0, 0, zB - bd / 2 + T_BOX / 2, g));
+    reg(pBottom, box(bw - 2 * T_BOX, 0.01, bd - (whole ? T_BOX : 0.024), boxMat, 0, -bh / 2 + 0.005, zB + (whole ? T_BOX / 2 : 0), g));
   }
 
   // flush with the side panels — the top and sides form a clean box so
   // the waterfall grain lines up around the corner
+  const lip = st ? 0.01 : 0, topD = CAB_D + lip;   // Model 9: the top runs 1cm past the box in front
   if (opts.style === 'a') {
     // mitred corners: the grain turns from the sides over the top unbroken
     const W = CAB_W / 2;
-    const top = solid(easedExtrude(polygon([[-W, CAB_TOP], [W, CAB_TOP], [W - 0.018, CAB_TOP - 0.022],
-      [-W + 0.018, CAB_TOP - 0.022]]), CAB_D, 0.0008, 1), cherryLite, 0, 0, -CAB_D / 2);
+    const top = solid(easedExtrude(polygon([[-W, CAB_TOP], [W, CAB_TOP], [W - T_CASE, CAB_TOP - T_TOP],
+      [-W + T_CASE, CAB_TOP - T_TOP]]), topD, 0.0008, 1), cherryLite, 0, 0, -CAB_D / 2);
     top.userData.grain = { axis: 0 };
-    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, CAB_D, 0.022]);
+    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, topD, T_TOP]);
   } else if (st) {
-    const over = opts.style === 'c' ? 0.012 : 0, d = CAB_D + over;   // C: small overhang in front
-    const top = boardX(CAB_W, thinFront(d, 0.022, 0.022, 0.001), cherryLite, CAB_TOP - 0.011, over / 2);
+    const top = boardX(CAB_W, thinFront(topD, T_TOP, T_TOP, 0.001), cherryLite, CAB_TOP - T_TOP / 2, lip / 2);
     top.userData.grain = { axis: 2, u0: -CAB_W / 2, sv: -1 };
-    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, d, 0.022]);
+    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, topD, T_TOP]);
   } else reg(part('Cabinet top board', 'wrap'),
-    box(CAB_W, 0.022, CAB_D, cherryLite, 0, CAB_TOP - 0.011, 0));
+    box(CAB_W, T_TOP, CAB_D, cherryLite, 0, CAB_TOP - T_TOP / 2, 0));
   if (opts.slatted) {
     // Models 6 and 8 (Model 8 adds stretchers under the slats): slatted bottom shelf — narrow side-to-side slats carried
     // by a rectangular frame (side + front/back rails)
-    const railW = 0.04, ySh = BASE_H + 0.015;
+    const railW = 0.04, ySh = BASE_H + (whole ? 0.01 : 0.015);
     // side panels stand on the frame, so there it matches the 3cm solid board
-    const railH = opts.noSides ? 0.035 : 0.03;
+    const railH = whole ? 0.02 : opts.noSides ? 0.035 : 0.03;
     // Model 6: slats rest in the side rails. Model 8: they lie on top of two
     // stretchers, ending 1cm short of the side rails' inner edges
     const onStretchers = !opts.noSides;
-    const [slatH, slatD] = onStretchers ? [0.035, 0.024] : [0.024, 0.035];   // Model 8: on edge
+    const [slatH, slatD] = onStretchers ? [0.04, 0.02] : [0.024, 0.035];   // Model 8: on edge
     const ySlat = onStretchers ? ySh + railH / 2 + slatH / 2 : ySh + 0.004;
     const slatL = onStretchers ? CAB_W - railW * 2 - 0.02 : CAB_W - railW;
     const pRailS = part('Shelf frame rail (side)');
@@ -1018,8 +1029,8 @@ function buildModel(wTop, opts = {}) {
     for (const sz of [-1, 1])                     // front and back rails
       reg(pRailF, box(CAB_W - railW * 2, railH, railW, cherry, 0, ySh, sz * (CAB_D - railW) / 2));
     if (onStretchers) {                           // split the frame into three equal bays
-      // on edge: level with the frame on top, 1cm below it underneath
-      const strW = 0.03, strH = 0.04;
+      // on edge: level with the frame on top, 2cm below it underneath
+      const strW = 0.02, strH = 0.04;
       const bay = (CAB_W - railW * 2 - strW * 2) / 3;
       for (const sx of [-1, 1])
         reg(pStr, box(strW, strH, CAB_D - railW * 2, cherry, sx * (bay + strW) / 2, ySh + (railH - strH) / 2, 0));
@@ -1041,28 +1052,28 @@ function buildModel(wTop, opts = {}) {
     // drawer housing above the cubby: side panels, back panel, floor board.
     // When the cubby has sides they are ONE continuous panel with the
     // housing sides (full height); the floor board sits between them.
-    const yTopB = CAB_TOP - 0.022;
+    const yTopB = CAB_TOP - T_TOP;
     const houseHt = yTopB - yMid, houseMidY = (yMid + yTopB) / 2;
-    const sideY0 = opts.noSides ? yMid : BASE_H + 0.03;   // full height unless Model 5/6
+    const sideY0 = opts.noSides ? yMid : BASE_H + (whole ? 0.02 : 0.03);   // full height unless Model 5/6
     const pSidePanel = part('Cabinet side panel', 'wrap');
     for (const sx of [-1, 1]) {   // grain runs VERTICALLY (waterfall from the top board)
       const run = y0 => ({ axis: 1, u0: sx * (CAB_W / 2 + CAB_TOP - y0), su: -sx });
       if (opts.style === 'a') {
-        const xo = sx * CAB_W / 2, xi = xo - sx * 0.018;
+        const xo = sx * CAB_W / 2, xi = xo - sx * T_CASE;
         const m = solid(easedExtrude(polygon([[xo, sideY0], [xo, CAB_TOP], [xi, yTopB], [xi, sideY0]]),
           CAB_D, 0.0008, 1), cherry, 0, 0, -CAB_D / 2);
         m.userData.grain = run(0);
-        reg(pSidePanel, m, [CAB_TOP - sideY0, CAB_D, 0.018]);
+        reg(pSidePanel, m, [CAB_TOP - sideY0, CAB_D, T_CASE]);
         continue;
       }
-      const m = reg(pSidePanel, box(0.018, yTopB - sideY0, CAB_D, cherry, sx * (CAB_W / 2 - 0.009), (sideY0 + yTopB) / 2, 0),
-        [yTopB - sideY0, CAB_D, 0.018]);
+      const m = reg(pSidePanel, box(T_CASE, yTopB - sideY0, CAB_D, cherry, sx * ((CAB_W - T_CASE) / 2), (sideY0 + yTopB) / 2, 0),
+        [yTopB - sideY0, CAB_D, T_CASE]);
       m.userData.grain = run((sideY0 + yTopB) / 2);
     }
     reg(part('Cabinet back panel'),
-      box(CAB_W - 0.036, houseHt, 0.014, cherryDark, 0, houseMidY, -CAB_D / 2 + 0.007));
+      box(CAB_W - 2 * T_CASE, houseHt, T_BACK, cherryDark, 0, houseMidY, (T_BACK - CAB_D) / 2));
     reg(part('Drawer floor board'),
-      box(opts.noSides ? CAB_W : CAB_W - 0.036, 0.018, CAB_D, cherry, 0, yMid - 0.009, 0));
+      box(opts.noSides ? CAB_W : CAB_W - 2 * T_CASE, T_CASE, CAB_D, cherry, 0, yMid - T_CASE / 2, 0));
     divY0 = yMid;   // divider stands on the floor board
     if (!opts.noBack)  // Model 4: open all the way through, no back panel
       reg(part('Cubby back panel'),
@@ -1090,15 +1101,16 @@ function buildModel(wTop, opts = {}) {
   const pDrawerH = part('Drawer front (half)');
   const pBackH = part('Drawer box back' + boxNote);
   const pBottomH = part('Drawer box bottom' + boxNote);
-  const wInset = (CAB_W - 0.036 - 3 * GAP) / 2;
+  const inner = CAB_W - 2 * T_CASE;
   for (const sx of [-1, 1])
-    if (st) drawer(pDrawerH, pBackH, pBottomH, wInset, sx * (wInset + GAP) / 2, divY0 + GAP + FRONT_H / 2);
+    if (st) drawer(pDrawerH, pBackH, pBottomH, FRONT_W, sx * (FRONT_W + (inner - 2 * FRONT_W) / 3) / 2, divY0 + (CAB_TOP - T_TOP - divY0) / 2);
     else drawer(pDrawerH, pBackH, pBottomH, CAB_W / 2 - 0.015, sx * CAB_W / 4, rowY(1));
   // full-depth center partition between the two drawers — the drawer
   // slides mount on its faces, so it runs back panel to front edge
-  const divY1 = CAB_TOP - 0.022;
+  const divY1 = CAB_TOP - T_TOP;
+  const divZ1 = CAB_D / 2 - (st ? T_FRONT : 0), divD = divZ1 + CAB_D / 2 - T_BACK;   // simple models: back panel to fronts
   reg(part('Drawer divider'),
-    st ? box(0.018, divY1 - divY0, CAB_D - 0.034, cherry, 0, (divY0 + divY1) / 2, -0.003)   // stops behind the fronts
+    whole ? box(T_CASE, divY1 - divY0, divD, cherry, 0, (divY0 + divY1) / 2, divZ1 - divD / 2)
       : box(0.018, divY1 - divY0, CAB_D - 0.016, cherry, 0, (divY0 + divY1) / 2, 0.008));
 
   parts.forEach((p, i) => {   // one cherry throughout, grain along every board
@@ -1139,20 +1151,30 @@ function buildModel(wTop, opts = {}) {
   }
 
   const topCm = Math.round(wTop * 100);        // 84 / 104
-  const cabCm = topCm - 4;                     // sheet cabinet width: 80 / 100
+  const cabCm = whole ? Math.round(CAB_W * 100) : topCm - 4;   // real width, or the sheet's nominal 80 / 100
   const xSide = CAB_W / 2 + 0.09;              // vertical dims beside the cabinet
 
-  dim([-wTop / 2, 1.88, Z_SHELF], [wTop / 2, 1.88, Z_SHELF], `${topCm}cm`, [0, 0.05, 0]);
+  dim([-wTop / 2, 1.88, Z_SHELF], [wTop / 2, 1.88, Z_SHELF], whole ? `total ${topCm}cm` : `${topCm}cm`, [0, 0.05, 0]);
   dim([xLeg + 0.15, 1.83, -D_BOTTOM / 2], [xLeg + 0.15, 1.83, -D_BOTTOM / 2 + D_TOP], '25cm', [0.09, 0.03, 0]);
   dim([-0.28, SHELF_BOT, Z_SHELF + 0.1], [-0.28, SHELF_BOT - SHELF_GAP, Z_SHELF + 0.1], '10.5cm', [-0.13, 0, 0]);
   dim([-(xLeg + 0.22), 0, 0.05], [-(xLeg + 0.22), H_TOTAL, 0.05], '179cm', [-0.12, 0, 0]);
-  dim([xLeg + 0.20, CAB_TOP, 0.08], [xLeg + 0.20, CAB_TOP + 1.195, 0.08], '119.5cm', [0.14, 0, 0]);
+  dim([xLeg + 0.20, CAB_TOP, 0.08], [xLeg + 0.20, whole ? SHELF_TOP : CAB_TOP + 1.195, 0.08], whole ? fmtCm(SHELF_TOP - CAB_TOP) : '119.5cm', [0.14, 0, 0]);
   dim([0.12, barY - BAR_H / 2, -0.16], [0.12, barY + BAR_H / 2, -0.16], '10cm', [0.12, 0, 0]);
+  if (whole) {   // real sizes, each label saying what it measures
+    const wShelf = wTop / 2 - LEG_X, zShelf = Z_SHELF + D_TOP / 2 + 0.01, yShelf = SHELF_BOT + SHELF_T / 2;
+    const { x, y } = drawers[0].position, w = st ? FRONT_W : CAB_W / 2 - 0.015, h = 0.165;
+    const slatTop = BASE_H + 0.02 + 0.04, ceiling = BASE_H + 0.02 + DRAWER_H - T_CASE;
+    dim([-wShelf, yShelf, zShelf], [wShelf, yShelf, zShelf], `shelf ${fmtCm(wShelf * 2)}`, [0.2, 0, 0]);
+    dim([x - w / 2, y, 0.26], [x + w / 2, y, 0.26], `drawer ${fmtCm(w)}`, [0, 0.045, 0]);
+    dim([xSide, y - h / 2, 0.20], [xSide, y + h / 2, 0.20], fmtCm(h), [0.11, 0, 0]);
+    dim([xSide, slatTop, 0.20], [xSide, ceiling, 0.20], `open ${fmtCm(ceiling - slatTop)}`, [0.15, 0, 0]);
+  } else {
   dim([-CAB_W / 2, rowY(1), 0.26], [0, rowY(1), 0.26], `${cabCm / 2}cm`, [0, 0.045, 0]);
   dim([xSide, rowY(1) - DRAWER_H / 2, 0.20], [xSide, rowY(1) + DRAWER_H / 2, 0.20], '18cm', [0.11, 0, 0]);
   dim([xSide, rowY(0) - DRAWER_H / 2, 0.20], [xSide, rowY(0) + DRAWER_H / 2, 0.20], '18cm', [0.11, 0, 0]);
+  }
   dim([xSide, 0, 0.20], [xSide, BASE_H, 0.20], '10cm', [0.11, 0, 0]);
-  dim([-CAB_W / 2, 0.045, 0.26], [CAB_W / 2, 0.045, 0.26], `${cabCm}cm`, [0, -0.055, 0]);
+  dim([-CAB_W / 2, 0.045, 0.26], [CAB_W / 2, 0.045, 0.26], whole ? `cabinet ${cabCm}cm` : `${cabCm}cm`, [0, -0.055, 0]);
   dim([-(xLeg + 0.15), 0.03, -D_BOTTOM / 2], [-(xLeg + 0.15), 0.03, D_BOTTOM / 2], '43cm', [-0.10, -0.03, 0]);
 
   // ---------- part letters + 3D letter badges ----------
@@ -1871,8 +1893,8 @@ function renderEngineeringReport() {
     ...(model.style ? [{
       a: 'Style 9A: legs taper on their inner edges from cabinet height to the floor; the top shelf is planed thin towards the front; the cabinet top and sides meet in a mitre; the drawer fronts share one scooped grip. The small wedges and pins are cut from cherry offcuts.',
       b: 'Style 9B: legs taper on their inner edges in a curve, with 6mm rounded edges; the crossbar and back rail are bowed; pegs and drawer pulls are turned or shaped from cherry.',
-      c: 'Style 9C: straight legs with 4mm chamfers; cloud-lift crossbar and back rail; wedged through-tenons stand 8mm proud; square pegs; half-blind dovetails at the drawer fronts. Wedges and pins are cut from cherry offcuts.',
-    }[model.style], 'Drawer fronts are inset with a 4mm reveal on all sides, cut in sequence from one board. The crossbar length in the schedule includes its through-tenons.'] : []),
+      c: 'Style 9C: straight legs with 4mm chamfers; cloud-lift crossbar and back rail; wedged through-tenons stand 1cm proud; square pegs; half-blind dovetails at the drawer fronts. Wedges and pins are cut from cherry offcuts.',
+    }[model.style], 'Drawer fronts are inset with an even gap of about 3mm all round, cut in sequence from one board. The cabinet top overhangs the box by 1cm at the front only. The crossbar length in the schedule includes its through-tenons.'] : []),
     model.style === 'b' ? 'The hanging rail is a 2cm brass tube between the diagonal legs and is not in the wood schedule.'
     : model.legBar
       ? 'The hanging member is modeled as a round wooden bar between the diagonal legs.'
@@ -1883,7 +1905,7 @@ function renderEngineeringReport() {
     model.slatted
       ? (model.noSides
         ? 'The lower shelf is a frame with six modeled slats.'
-        : 'The lower shelf is a frame divided into three by two front-to-back stretchers on edge (4cm tall, 3cm wide, level with the frame on top and 1cm below it underneath); six slats stand on edge (3.5cm tall, 2.4cm wide) on top of the stretchers and stop short of the side rails.')
+        : 'The lower shelf is a frame divided into three by two front-to-back stretchers on edge (4cm tall, 2cm wide, level with the frame on top and 2cm below it underneath); six slats stand on edge (4cm tall, 2cm wide) on top of the stretchers and stop short of the side rails.')
       : 'The lower section uses a solid bottom/shelf board.',
     model.style ? 'Drawer boxes are cherry, like the rest of the piece. Drawer slides and attachment hardware are not modeled.'
     : 'Drawer boxes are modeled with light paulownia sides, backs, and bottoms. Drawer slides and attachment hardware are not modeled.',
