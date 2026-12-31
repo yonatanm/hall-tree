@@ -166,17 +166,75 @@
     #engineeringReport figure, #engineeringReport tr, #engineeringReport .caution { break-inside: avoid; }
     #engineeringReport figure img { background: transparent; border: 0; border-radius: 0; }
   }
-  @media (max-width: 640px) {
-    #partInfo { right: 12px; bottom: auto; top: 96px; font-size: 12px; padding: 8px 10px; }
-    #hud { font-size: 11px; padding: 8px 10px; right: 16px; }
-    #hud .hint { display: none; }
+  #menuBtn, .sheetHead { display: none; }
+  /* phones, portrait or landscape: a top bar (model + menu), everything else behind the menu */
+  @media screen and (max-width: 640px), screen and (max-height: 480px) {
     #variants { display: none; }      /* buttons replaced by the dropdown */
-    #variantSel { display: block; }
-    #partsPanel { left: 12px; bottom: 100px; font-size: 12px; max-height: 40vh; }
-    #engineeringReport { padding: 16px 12px 40px; }
+    #variantSel {
+      display: block; top: 10px; left: 10px; transform: none; box-sizing: border-box;
+      width: calc(100vw - 76px); max-width: 340px; height: 46px; font-size: 16px;
+    }
+    #menuBtn {
+      display: block; position: fixed; top: 10px; right: 10px; width: 46px; height: 46px;
+      color: #fff; background: rgba(0,0,0,.55); border: 1px solid #b0622d;
+      border-radius: 10px; font-size: 22px; line-height: 1; z-index: 6; cursor: pointer;
+    }
+    #hud {
+      top: 62px; left: 10px; right: auto; padding: 4px 8px; font-size: 12px;
+      background: none; backdrop-filter: none;
+    }
+    #hud .hint { display: none; }
+    #views {
+      display: none; top: 64px; bottom: auto; left: auto; right: 10px; transform: none;
+      grid-template-columns: 1fr 1fr; gap: 8px; box-sizing: border-box;
+      width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 74px);
+      max-height: calc(100dvh - 74px); overflow-y: auto; padding: 10px; z-index: 6;
+      background: rgba(20,20,25,.96); border: 1px solid #3a3a44; border-radius: 12px;
+    }
+    #views.open { display: grid; }
+    #views button { min-height: 46px; padding: 8px; font-size: 14px; text-align: left; }
+    #partsPanel {
+      left: 0; right: 0; bottom: 0; max-height: 36vh; padding: 0 10px 10px;
+      border-radius: 14px 14px 0 0; font-size: 14px; background: rgba(20,20,25,.92);
+    }
+    .sheetHead {
+      display: flex; align-items: center; justify-content: space-between; color: #fff;
+      position: sticky; top: 0; background: #141419; padding-left: 8px; font-weight: 600;
+    }
+    .sheetHead button { width: 46px; height: 44px; background: none; border: 0; color: #fff; font-size: 18px; }
+    .prow { min-height: 34px; }
+    .peye { min-width: 44px; min-height: 40px; }
+    #partInfo {
+      left: 10px; right: 10px; top: 88px; bottom: auto; min-width: 0;
+      padding: 8px 12px; font-size: 13px; pointer-events: none;
+    }
+    #partsPanel:not(.open) + #partInfo { top: auto; bottom: 12px; }   /* clear of the model */
+    #partInfo .phead { margin-bottom: 2px; }
+    #partInfo .prowv { display: inline-flex; gap: 6px; margin-right: 12px; }
+    #partInfo .pnote { margin-top: 2px; }
+    #cutplan, #engineeringReport { padding: 14px 12px 40px; }
+    #cutplan .planBtns, #engineeringReport .reportBtns {
+      float: none; position: sticky; top: 0; z-index: 1; justify-content: flex-end; margin-bottom: 8px;
+    }
+    #cutplan .planBtns button { background: #2a2a32; min-height: 44px; }
+    #engineeringReport .reportBtns button { min-height: 44px; }
+    #cutplan .stockCfg input[type=number] { font-size: 16px; min-height: 36px; }
+    #cutplan .stockCfg label { margin-left: 0; min-height: 36px; }
+    #cutplan table { width: 100%; }
+    #cutplan th, #cutplan td { padding-right: 8px; }
+    #cutplan td:nth-child(2) { white-space: nowrap; }
+    #cutplan .planSnap { flex-basis: 100%; max-width: 100%; }
+    #cutplan .boardWrap { overflow-x: auto; }
+    #cutplan .boardTitle { position: sticky; left: 0; }
+    #cutplan .boardWrap svg { min-width: 900px; }      /* swipe sideways to read the cuts */
     #engineeringReport .viewsGrid { grid-template-columns: 1fr; }
-    #views { bottom: 12px; font-size: 12px; }
-    #views button { padding: 7px 10px; }
+  }
+  /* landscape phones: the parts list and card sit at the sides of the model */
+  @media screen and (max-height: 480px) and (orientation: landscape) {
+    #hud { top: 18px; left: 360px; }
+    #partsPanel { right: auto; width: 290px; top: 64px; max-height: none; border-radius: 0 14px 0 0; }
+    #partInfo, #partsPanel:not(.open) + #partInfo { left: auto; top: 64px; bottom: auto; width: 200px; }
+    #partInfo .prowv { display: flex; margin-right: 0; }
   }
 </style>
 </head>
@@ -190,6 +248,7 @@
 </div>
 <div id="variants"></div>
 <select id="variantSel" aria-label="Model"></select>
+<button id="menuBtn" aria-label="Menu" aria-controls="views" aria-expanded="false">☰</button>
 <div id="views">
   <button data-view="threeQ">¾ view</button>
   <button data-view="front">Front</button>
@@ -265,10 +324,15 @@ scene.background = new THREE.Color(0x1b1b20);
 scene.fog = new THREE.Fog(0x1b1b20, 12, 26);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(2.6, 1.7, 3.4);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.9, 0);
+// tall narrow screens need the camera further back to fit the full width
+function fitToScreen(pos) {
+  const k = Math.max(1, 0.53 / (innerWidth / innerHeight));
+  return new THREE.Vector3(...pos).sub(controls.target).multiplyScalar(k).add(controls.target);
+}
+camera.position.copy(fitToScreen([2.6, 1.7, 3.4]));
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 0.8;
@@ -834,7 +898,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (!pressAt || !e.isPrimary) return;
   const moved = Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]);
   pressAt = null;
-  if (moved > 5) return;
+  if (moved > (e.pointerType === 'touch' ? 10 : 5)) return;   // fingers wobble
   const { parts, extras } = MODELS.find(m => m.unit.visible).unit.userData;
   const owner = new Map();
   for (const p of [...parts, ...extras])
@@ -873,6 +937,11 @@ function renderPartsPanel() {
   const active = MODELS.find(m => m.unit.visible);
   partsPanel.innerHTML = '';
   if (!active) return;
+  const head = document.createElement('div');   // phones only: the Parts button is inside the menu
+  head.className = 'sheetHead';
+  head.innerHTML = 'Parts <button aria-label="Close parts list">✕</button>';
+  head.querySelector('button').onclick = () => setParts(false);
+  partsPanel.appendChild(head);
   for (const p of active.unit.userData.parts) {
     const row = document.createElement('div');
     row.className = 'prow' + (p.hidden ? ' off' : '');
@@ -899,6 +968,24 @@ function setParts(on) {
   partsBtn.classList.toggle('on', on);
 }
 partsBtn.onclick = () => setParts(!partsOn);
+
+// ---------- phone menu: holds all the view/tool buttons ----------
+const menuBtn = document.getElementById('menuBtn');
+const viewsEl = document.getElementById('views');
+function setMenu(open) {
+  viewsEl.classList.toggle('open', open);
+  menuBtn.textContent = open ? '✕' : '☰';
+  menuBtn.setAttribute('aria-expanded', open);
+}
+menuBtn.onclick = () => setMenu(!viewsEl.classList.contains('open'));
+viewsEl.addEventListener('click', e => { if (e.target.closest('button')) setMenu(false); });
+// touching anywhere else closes it, without also selecting a part
+addEventListener('pointerdown', e => {
+  if (!viewsEl.classList.contains('open') || e.target.closest('#views, #menuBtn')) return;
+  setMenu(false);
+  e.stopPropagation();
+}, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
 // ---------- drawers open/close ----------
 const drawerBtn = document.getElementById('drawerBtn');
@@ -1471,7 +1558,7 @@ const VIEWS = {
 let camTween = null;
 for (const b of document.querySelectorAll('#views button[data-view]')) {
   b.onclick = () => {
-    camTween = { from: controls.object.position.clone(), to: new THREE.Vector3(...VIEWS[b.dataset.view]), t: 0 };
+    camTween = { from: controls.object.position.clone(), to: fitToScreen(VIEWS[b.dataset.view]), t: 0 };
   };
 }
 
