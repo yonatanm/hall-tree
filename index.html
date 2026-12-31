@@ -19,6 +19,8 @@
     flex-direction: column; align-items: flex-end;
     font: 13px system-ui, sans-serif;
   }
+  #moreModels { display: none; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #moreModels.open { display: flex; }
   #views {
     position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
@@ -39,7 +41,7 @@
     max-width: 92vw;
   }
   #partsPanel {
-    position: fixed; left: 16px; bottom: 70px; display: none;
+    position: fixed; left: 16px; bottom: 110px; display: none;
     background: rgba(0,0,0,.55); border: 1px solid #3a3a44; border-radius: 10px;
     padding: 8px; font: 13px/1.3 system-ui, sans-serif; color: #cfcfd6;
     max-height: 52vh; overflow-y: auto; backdrop-filter: blur(4px);
@@ -55,6 +57,23 @@
   }
   .pname { flex: 1; padding-right: 6px; }
   .pcount { color: #8f8f99; }
+  .prow.sel { background: rgba(176,98,45,.35); color: #fff; }
+  .peye {
+    background: none; border: 0; color: inherit; cursor: pointer; font: inherit;
+    padding: 2px 4px; border-radius: 6px;
+  }
+  .peye:hover { background: rgba(255,255,255,.14); }
+  #partInfo {
+    position: fixed; right: 16px; bottom: 110px; display: none; min-width: 210px;
+    background: rgba(0,0,0,.7); border: 1px solid #b0622d; border-radius: 10px;
+    padding: 12px 14px; font: 13px/1.5 system-ui, sans-serif; color: #cfcfd6;
+    backdrop-filter: blur(4px);
+  }
+  #partInfo.open { display: block; }
+  #partInfo .phead { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; margin-bottom: 6px; }
+  #partInfo .prowv { display: flex; justify-content: space-between; gap: 20px; }
+  #partInfo .prowv b { color: #ffd9a0; }
+  #partInfo .pnote { color: #9a9aa4; font-size: 12px; margin-top: 6px; }
   #photo {
     position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none;
     align-items: center; justify-content: center; z-index: 10; cursor: zoom-out;
@@ -148,6 +167,7 @@
     #engineeringReport figure img { background: transparent; border: 0; border-radius: 0; }
   }
   @media (max-width: 640px) {
+    #partInfo { right: 12px; bottom: auto; top: 96px; font-size: 12px; padding: 8px 10px; }
     #hud { font-size: 11px; padding: 8px 10px; right: 16px; }
     #hud .hint { display: none; }
     #variants { display: none; }      /* buttons replaced by the dropdown */
@@ -165,7 +185,8 @@
 <div id="hud">
   <b>Cherry Wood Hall Tree</b> — <span id="sizeLabel">84 × 43 × 179 cm</span><br>
   <span class="hint">Top shelf · clothes rail · drawer cabinet base<br>
-  Drag — rotate &nbsp;·&nbsp; Scroll — zoom &nbsp;·&nbsp; Right-drag — pan</span>
+  Drag — rotate &nbsp;·&nbsp; Scroll — zoom &nbsp;·&nbsp; Right-drag — pan<br>
+  Click a part — dimensions</span>
 </div>
 <div id="variants"></div>
 <select id="variantSel" aria-label="Model"></select>
@@ -185,6 +206,7 @@
   <button id="photoBtn">📷 Photo</button>
 </div>
 <div id="partsPanel"></div>
+<div id="partInfo" aria-live="polite"></div>
 <div id="cutplan"></div>
 <div id="engineeringReport"></div>
 <div id="photo"><img src="picture.jpeg" alt="Original product photo of the hall tree"></div>
@@ -217,7 +239,9 @@ const CAB_TOP = BASE_H + DRAWER_H * 2 + 0.03;  // ≈0.49 — cabinet top surfac
 // The models on offer: original 80cm cabinet (84cm overall), wide 100cm,
 // and one with an open cubby in place of the bottom drawer.
 // Models are numbered (letters are reserved for the parts).
+// The first entry is the default; the rest sit behind the "More models" menu.
 const MODELS = [
+  { id: '8', name: 'Model 8 · 100cm open + bar', wTop: 1.04, openBottom: true, noBack: true, legBar: true, slatted: true, cabDepth: 0.40 },
   { id: '1', name: 'Model 1 · 80cm',  wTop: 0.84 },
   { id: '2', name: 'Model 2 · 100cm', wTop: 1.04 },
   { id: '3', name: 'Model 3 · open base', wTop: 0.84, openBottom: true },
@@ -225,7 +249,6 @@ const MODELS = [
   { id: '5', name: 'Model 5 · bottom shelf', wTop: 0.84, openBottom: true, noBack: true, noSides: true },
   { id: '6', name: 'Model 6 · slatted shelf', wTop: 0.84, openBottom: true, noBack: true, noSides: true, slatted: true },
   { id: '7', name: 'Model 7 · leg bar', wTop: 0.84, legBar: true },
-  { id: '8', name: 'Model 8 · 100cm open + bar', wTop: 1.04, openBottom: true, noBack: true, legBar: true },
 ];
 
 // ---------- renderer / scene / camera ----------
@@ -347,27 +370,32 @@ function buildModel(wTop, opts = {}) {
   // parts registry: every mesh belongs to a named part; unique parts get
   // letters (A, B, C…) for the parts panel and, later, the cutting plan
   const parts = [];
+  const extras = [];   // clickable, but not wood: no letter, not in the cut plan
   function part(name, grain) {
     // parts sharing a `grain` tag are cut consecutively from one beam so
     // the wood grain flows continuously across them (waterfall match)
-    const p = { name, grain, meshes: [], chips: [], cuts: [], hidden: false };
+    const p = { name, grain, meshes: [], chips: [], cuts: [], size: null, hidden: false };
     parts.push(p);
     return p;
   }
   // register a mesh under a part; cut = [dims in m] of the raw piece of
-  // wood it is cut from (auto-derived for plain boxes)
-  const reg = (p, m, cut) => {
+  // wood it is cut from (auto-derived for plain boxes); size = finished
+  // [label, metres] rows for the info card, when they differ from the cut
+  const reg = (p, m, cut, size) => {
     const g = m.geometry && m.geometry.parameters;
     // auto-derived box dims are sorted longest-first; EXPLICIT cuts are
     // taken as-is, with dims[0] = length along the grain
     if (!cut && g && g.width !== undefined)
       cut = [g.width, g.height, g.depth].sort((a, b) => b - a);
+    if (!p.size && (size || cut))
+      p.size = size || cut.map((v, i) => [['Length', 'Width', 'Thickness'][i], v]);
     if (cut) p.cuts.push(cut.map(v => Math.round(v * 200) / 2)); // cm in ½cm steps
     p.meshes.push(m);
     return m;
   };
 
-  function box(w, h, d, mat, x, y, z, parent = unit) {
+  let boxParent = unit;   // switched to the cabinet group further down
+  function box(w, h, d, mat, x, y, z, parent = boxParent) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
@@ -438,7 +466,8 @@ function buildModel(wTop, opts = {}) {
     back.rotation.y = Math.PI / 2;
     back.position.x = sx * xLeg - LEG_X / 2;
     back.castShadow = back.receiveShadow = true;
-    unit.add(reg(pBack, back, [H_TOTAL, BACK_D, LEG_X]));
+    unit.add(reg(pBack, back, [H_TOTAL, BACK_D, LEG_X],
+      [['Length', yD], ['Width', BACK_D], ['Thickness', LEG_X]]));
 
     // slanted front plank with mitered cuts
     const front = new THREE.Mesh(frontGeo, cherry);
@@ -446,7 +475,8 @@ function buildModel(wTop, opts = {}) {
     front.position.x = sx * xLeg - LEG_X / 2;
     front.castShadow = front.receiveShadow = true;
     unit.add(reg(pFront, front,
-      [H_TOTAL / Math.cos(Math.atan(tanT)) + 0.02, FRONT_D, LEG_X]));
+      [H_TOTAL / Math.cos(Math.atan(tanT)) + 0.02, FRONT_D, LEG_X],
+      [['Length', H_TOTAL / Math.cos(Math.atan(tanT))], ['Width', FRONT_D], ['Thickness', LEG_X]]));
   }
 
   // the connecting rung: a short horizontal block bridging the two
@@ -479,7 +509,8 @@ function buildModel(wTop, opts = {}) {
       m.rotation.z = -sx * (Math.PI / 2 - 0.12);   // sticks outward, tip slightly up
       m.position.set(x, y, z);
       m.castShadow = true;
-      unit.add(reg(pPeg, m, [0.055, 0.02, 0.02]));
+      unit.add(reg(pPeg, m, [0.055, 0.02, 0.02],
+        [['Length', 0.055], ['Diameter (wide end)', 0.019], ['Diameter (narrow end)', 0.016]]));
     };
     for (const sx of [-1, 1]) {
       peg(sx * (xLeg + LEG_X / 2 + 0.02), 1.56, Z_BACK, sx);                       // back leg
@@ -507,7 +538,8 @@ function buildModel(wTop, opts = {}) {
     bar.rotation.z = Math.PI / 2;
     bar.position.set(0, railY, zBar);
     bar.castShadow = true;
-    unit.add(reg(part('Hanging bar (wood)'), bar, [xLeg * 2, 0.03, 0.03]));
+    unit.add(reg(part('Hanging bar (wood)'), bar, [xLeg * 2, 0.03, 0.03],
+      [['Length', xLeg * 2], ['Diameter', 0.028]]));
   } else {
     // chrome tube bent into a wide U, ends curving up into the shelf
     const railY = SHELF_BOT - SHELF_GAP;
@@ -527,6 +559,8 @@ function buildModel(wTop, opts = {}) {
     const rail = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.0085, 12), chrome);
     rail.castShadow = true;
+    extras.push({ name: 'Clothes rail (metal)', meshes: [rail], cuts: [],
+      size: [['Width', X0 * 2 + 0.017], ['Tube diameter', 0.017]] });
     unit.add(rail);   // metal — excluded from the wood parts list
   }
 
@@ -537,7 +571,13 @@ function buildModel(wTop, opts = {}) {
 
   // ---------- drawer cabinet: two 18cm rows on a 10cm base ----------
   const CAB_W = 2 * xLeg - LEG_X - 0.008;   // cabinet body fits BETWEEN the legs
-  const CAB_D = D_BOTTOM - 0.01;
+  const CAB_D_STD = D_BOTTOM - 0.01;
+  const CAB_D = opts.cabDepth || CAB_D_STD;
+  // a shallower cabinet keeps its back where it is; only the front moves in
+  const cab = new THREE.Group();
+  cab.position.z = (CAB_D - CAB_D_STD) / 2;
+  unit.add(cab);
+  boxParent = cab;
   const bodyH = DRAWER_H * 2 + 0.02;
   const rowY = r => BASE_H + 0.02 + DRAWER_H * r + DRAWER_H / 2;
 
@@ -548,7 +588,7 @@ function buildModel(wTop, opts = {}) {
     const zF = CAB_D / 2 + 0.008;   // front face plane
     const g = new THREE.Group();
     g.position.set(x, y, 0);
-    unit.add(g);
+    cab.add(g);
     drawers.push(g);
     reg(pFront, box(w, DRAWER_H - 0.015, 0.018, cherryLite, 0, 0, zF, g));
     // routed finger groove under the front's top edge (no metal pulls)
@@ -572,19 +612,22 @@ function buildModel(wTop, opts = {}) {
   reg(part('Cabinet top board', 'wrap'),
     box(CAB_W, 0.022, CAB_D, cherryLite, 0, CAB_TOP - 0.011, 0));
   if (opts.slatted) {
-    // Model F: slatted bottom shelf — narrow side-to-side slats carried
+    // Models 6 and 8: slatted bottom shelf — narrow side-to-side slats carried
     // by a rectangular frame (side + front/back rails)
     const railW = 0.04, ySh = BASE_H + 0.015;
+    // side panels stand on the frame, so there it matches the 3cm solid board
+    const railH = opts.noSides ? 0.035 : 0.03;
+    const ySlat = opts.noSides ? ySh + 0.004 : ySh + railH / 2 - 0.012;   // flush on top
     const pRailS = part('Shelf frame rail (side)');
     const pRailF = part('Shelf frame rail (front/back)');
     const pSlat  = part('Shelf slat');
     for (const sx of [-1, 1])                     // side rails
-      reg(pRailS, box(railW, 0.035, CAB_D, cherry, sx * (CAB_W - railW) / 2, ySh, 0));
+      reg(pRailS, box(railW, railH, CAB_D, cherry, sx * (CAB_W - railW) / 2, ySh, 0));
     for (const sz of [-1, 1])                     // front and back rails
-      reg(pRailF, box(CAB_W - railW * 2, 0.035, railW, cherry, 0, ySh, sz * (CAB_D - railW) / 2));
+      reg(pRailF, box(CAB_W - railW * 2, railH, railW, cherry, 0, ySh, sz * (CAB_D - railW) / 2));
     const N = 6, z0 = -(CAB_D / 2 - railW - 0.035);
     for (let i = 0; i < N; i++)                   // slats, ends resting in the side rails
-      reg(pSlat, box(CAB_W - railW, 0.024, 0.035, cherryDark, 0, ySh + 0.004, z0 + i * (-2 * z0) / (N - 1)));
+      reg(pSlat, box(CAB_W - railW, 0.024, 0.035, cherryDark, 0, ySlat, z0 + i * (-2 * z0) / (N - 1)));
   } else {
     reg(part(opts.openBottom ? 'Bottom shelf board' : 'Cabinet bottom board'),
       box(CAB_W, 0.03, CAB_D, cherryDark, 0, BASE_H + 0.015, 0));
@@ -709,6 +752,7 @@ function buildModel(wTop, opts = {}) {
 
   unit.userData.dims = dims;
   unit.userData.parts = parts;
+  unit.userData.extras = extras;
   unit.userData.chips = chips;
   unit.userData.drawers = drawers;
   return unit;
@@ -718,29 +762,104 @@ function buildModel(wTop, opts = {}) {
 const variantsEl = document.getElementById('variants');
 const variantSel = document.getElementById('variantSel');
 const sizeLabel = document.getElementById('sizeLabel');
+const moreBtn = document.createElement('button');
+const moreModels = document.createElement('div');
+moreModels.id = 'moreModels';
+moreBtn.setAttribute('aria-controls', 'moreModels');
+function setMoreModels(open) {
+  moreModels.classList.toggle('open', open);
+  moreBtn.setAttribute('aria-expanded', open);
+}
+moreBtn.onclick = () => setMoreModels(!moreModels.classList.contains('open'));
+setMoreModels(false);
 for (const m of MODELS) {
   m.unit = buildModel(m.wTop, m);
   m.unit.visible = false;
   scene.add(m.unit);
   m.btn = document.createElement('button');
   m.btn.textContent = m.name;
-  m.btn.onclick = () => setModel(m.id);
-  variantsEl.appendChild(m.btn);
+  m.btn.onclick = () => { setModel(m.id); setMoreModels(false); };
+  (m === MODELS[0] ? variantsEl : moreModels).appendChild(m.btn);
   const opt = document.createElement('option');
   opt.value = m.id;
   opt.textContent = m.name;
   variantSel.appendChild(opt);
 }
+variantsEl.append(moreBtn, moreModels);
 variantSel.onchange = () => setModel(variantSel.value);
+
+// ---------- selected part: highlight + dimensions card ----------
+const partInfo = document.getElementById('partInfo');
+const selFill = new THREE.MeshBasicMaterial({
+  color: 0xffc56b, transparent: true, opacity: 0.35, toneMapped: false,
+  depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
+const selLine = new THREE.LineBasicMaterial({ color: 0xffd9a0, depthTest: false, transparent: true, toneMapped: false });
+let selected = null;
+let selMarks = [];
+const cm = v => `${+(v * 100).toFixed(1)} cm`;
+
+function selectPart(p) {
+  for (const o of selMarks) {
+    o.removeFromParent();
+    if (o.isLineSegments) o.geometry.dispose();   // the fill shares the part's geometry
+  }
+  selMarks = [];
+  selected?.row?.classList.remove('sel');
+  selected = p;
+  partInfo.classList.toggle('open', !!p);
+  if (!p) return;
+  for (const mesh of p.meshes) {
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 35), selLine);
+    edges.renderOrder = 2;
+    const marks = [new THREE.Mesh(mesh.geometry, selFill), edges];
+    mesh.add(...marks);
+    selMarks.push(...marks);
+  }
+  p.row?.classList.add('sel');
+  p.row?.scrollIntoView({ block: 'nearest' });
+  partInfo.innerHTML = `<div class="phead">${p.letter ? `<span class="pletter">${p.letter}</span>` : ''}` +
+    `<span class="pname">${p.name}</span><span class="pcount">×${p.meshes.length}</span></div>` +
+    p.size.map(([label, v]) => `<div class="prowv"><span>${label}</span><b>${cm(v)}</b></div>`).join('') +
+    (p.cuts.length ? `<div class="pnote">Cut plan size: ${p.cuts[0].map(fmt).join(' × ')} cm</div>` : '');
+}
+
+// a click (not a drag) on the model selects the part under the pointer
+const raycaster = new THREE.Raycaster();
+let pressAt = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  pressAt = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null;   // a second finger cancels
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!pressAt || !e.isPrimary) return;
+  const moved = Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]);
+  pressAt = null;
+  if (moved > 5) return;
+  const { parts, extras } = MODELS.find(m => m.unit.visible).unit.userData;
+  const owner = new Map();
+  for (const p of [...parts, ...extras])
+    if (!p.hidden) for (const mesh of p.meshes) owner.set(mesh, p);
+  raycaster.setFromCamera(new THREE.Vector2(
+    e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), controls.object);
+  const hit = raycaster.intersectObjects([...owner.keys()], false)[0];
+  selectPart(hit ? owner.get(hit.object) : null);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') selectPart(null); });
 
 let dimsOn = false;
 function setModel(id) {
+  selectPart(null);
   for (const m of MODELS) {
     m.unit.visible = m.id === id;
     m.btn.classList.toggle('on', m.id === id);
     if (m.id === id) sizeLabel.textContent = `${Math.round(m.wTop * 100)} × 43 × 179 cm`;
   }
   variantSel.value = id;
+  // a model picked from the menu shows its name on the collapsed button
+  const picked = MODELS.find(m => m.id === id);
+  const fromMenu = picked !== MODELS[0];
+  moreBtn.textContent = `${fromMenu ? picked.name : 'More models'} ▾`;
+  moreBtn.classList.toggle('on', fromMenu);
   renderPartsPanel();
   if (typeof planOn !== 'undefined' && planOn) renderPlan();
 }
@@ -758,8 +877,12 @@ function renderPartsPanel() {
     const row = document.createElement('div');
     row.className = 'prow' + (p.hidden ? ' off' : '');
     row.innerHTML = `<span class="pletter">${p.letter}</span>` +
-      `<span class="pname">${p.name}</span><span class="pcount">×${p.meshes.length}</span>`;
-    row.onclick = () => {
+      `<span class="pname">${p.name}</span><span class="pcount">×${p.meshes.length}</span>` +
+      `<button class="peye" title="Show / hide" aria-label="Show or hide ${p.name}">👁</button>`;
+    p.row = row;
+    row.onclick = () => selectPart(selected === p ? null : p);
+    row.querySelector('.peye').onclick = e => {
+      e.stopPropagation();
       p.hidden = !p.hidden;
       for (const mesh of p.meshes) mesh.visible = !p.hidden;
       for (const chip of p.chips) chip.visible = !p.hidden;
@@ -798,7 +921,7 @@ const params = new URLSearchParams(location.search);
 // accept legacy letter ids (?model=b) by mapping a-g onto 1-7
 const rawModel = (params.get('model') || '').toLowerCase();
 const wanted = /^[a-g]$/.test(rawModel) ? String(rawModel.charCodeAt(0) - 96) : rawModel;
-setModel(MODELS.some(m => m.id === wanted) ? wanted : '1');
+setModel(MODELS.some(m => m.id === wanted) ? wanted : MODELS[0].id);
 setDims(params.get('dims') === '1');
 setParts(params.get('parts') === '1');
 
@@ -1015,7 +1138,7 @@ function renderPlan() {
 
 function setPlan(on) {
   planOn = on;
-  if (on) renderPlan();
+  if (on) { selectPart(null); renderPlan(); }
   planEl.classList.toggle('open', on);
   planBtn.classList.toggle('on', on);
 }
@@ -1092,8 +1215,8 @@ function engineeringSnapshots(model) {
       target: [model.wTop / 2 - 0.14, 0.12, -0.16],
       direction: [1.1, 0.35, -1.5],
       halfHeight: 0.14,
-      show: name => /Cabinet bottom board|Bottom shelf board|Cabinet side panel|Cabinet back panel/.test(name),
-      focus: name => /Cabinet bottom board|Bottom shelf board/.test(name),
+      show: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf slat|Cabinet side panel|Cabinet back panel/.test(name),
+      focus: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf slat/.test(name),
     },
   ];
   const images = [];
@@ -1271,6 +1394,7 @@ function engineeringSnapshots(model) {
 }
 
 function renderEngineeringReport() {
+  selectPart(null);
   const model = MODELS.find(m => m.unit.visible);
   const parts = model.unit.userData.parts;
   const { images, details, cabinetViews } = engineeringSnapshots(model);
