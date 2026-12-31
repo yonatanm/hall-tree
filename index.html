@@ -73,6 +73,13 @@
   #partInfo .phead { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; margin-bottom: 6px; }
   #partInfo .prowv { display: flex; justify-content: space-between; gap: 20px; }
   #partInfo .prowv b { color: #ffd9a0; }
+  #partInfo .phide, #showAll {
+    color: #fff; background: rgba(255,255,255,.1); border: 1px solid #5a5a66;
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; pointer-events: auto;
+  }
+  #partInfo .phide { margin-top: 8px; width: 100%; }
+  #showAll { display: none; margin-top: 6px; }
+  #showAll.open { display: block; }
   #partInfo .pnote { color: #9a9aa4; font-size: 12px; margin-top: 6px; }
   #photo {
     position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none;
@@ -212,6 +219,9 @@
     #partInfo .phead { margin-bottom: 2px; }
     #partInfo .prowv { display: inline-flex; gap: 6px; margin-right: 12px; }
     #partInfo .pnote { margin-top: 2px; }
+    #partInfo .phide { min-height: 40px; margin-top: 6px; }
+    #showAll { min-height: 40px; }
+    body:has(#partsPanel.open) #showAll { display: none; }   /* the card sits there; the list has its own 👁 */
     #cutplan, #engineeringReport { padding: 14px 12px 40px; }
     #cutplan .planBtns, #engineeringReport .reportBtns {
       float: none; position: sticky; top: 0; z-index: 1; justify-content: flex-end; margin-bottom: 8px;
@@ -244,7 +254,8 @@
   <b>Cherry Wood Hall Tree</b> — <span id="sizeLabel">84 × 43 × 179 cm</span><br>
   <span class="hint">Top shelf · clothes rail · drawer cabinet base<br>
   Drag — rotate &nbsp;·&nbsp; Scroll — zoom &nbsp;·&nbsp; Right-drag — pan<br>
-  Click a part — dimensions</span>
+  Click a part — dimensions, hide</span>
+  <button id="showAll"></button>
 </div>
 <div id="variants"></div>
 <select id="variantSel" aria-label="Model"></select>
@@ -438,7 +449,7 @@ function buildModel(wTop, opts = {}) {
   function part(name, grain) {
     // parts sharing a `grain` tag are cut consecutively from one beam so
     // the wood grain flows continuously across them (waterfall match)
-    const p = { name, grain, meshes: [], chips: [], cuts: [], size: null, hidden: false };
+    const p = { name, grain, meshes: [], chips: [], cuts: [], size: null, trim: [], hidden: false };
     parts.push(p);
     return p;
   }
@@ -561,6 +572,7 @@ function buildModel(wTop, opts = {}) {
         cap.position.set(sx * (xLeg + LEG_X / 2), yBlk, zc);
         cap.userData.engineeringPart = 'Leg joint block';
         unit.add(cap);
+        pBlk.trim.push(cap);
       }
     }
   }
@@ -623,7 +635,7 @@ function buildModel(wTop, opts = {}) {
     const rail = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.0085, 12), chrome);
     rail.castShadow = true;
-    extras.push({ name: 'Clothes rail (metal)', meshes: [rail], cuts: [],
+    extras.push({ name: 'Clothes rail (metal)', meshes: [rail], chips: [], cuts: [], trim: [], hidden: false,
       size: [['Width', X0 * 2 + 0.017], ['Tube diameter', 0.017]] });
     unit.add(rail);   // metal — excluded from the wood parts list
   }
@@ -661,6 +673,7 @@ function buildModel(wTop, opts = {}) {
     gv.position.set(0, DRAWER_H / 2 - 0.032, zF + 0.0045);
     gv.userData.engineeringPart = 'Drawer front';
     g.add(gv);
+    pFront.trim.push(gv);
     // the box behind the front: two sides, a back, a bottom — light
     // paulownia (桐木) like the original's drawer interior
     const bw = w - 0.04, bd = CAB_D - 0.07, bh = DRAWER_H - 0.055;
@@ -676,22 +689,35 @@ function buildModel(wTop, opts = {}) {
   reg(part('Cabinet top board', 'wrap'),
     box(CAB_W, 0.022, CAB_D, cherryLite, 0, CAB_TOP - 0.011, 0));
   if (opts.slatted) {
-    // Models 6 and 8: slatted bottom shelf — narrow side-to-side slats carried
+    // Models 6 and 8 (Model 8 adds stretchers under the slats): slatted bottom shelf — narrow side-to-side slats carried
     // by a rectangular frame (side + front/back rails)
     const railW = 0.04, ySh = BASE_H + 0.015;
     // side panels stand on the frame, so there it matches the 3cm solid board
     const railH = opts.noSides ? 0.035 : 0.03;
-    const ySlat = opts.noSides ? ySh + 0.004 : ySh + railH / 2 - 0.012;   // flush on top
+    // Model 6: slats rest in the side rails. Model 8: they lie on top of two
+    // stretchers, ending 1cm short of the side rails' inner edges
+    const onStretchers = !opts.noSides;
+    const [slatH, slatD] = onStretchers ? [0.035, 0.024] : [0.024, 0.035];   // Model 8: on edge
+    const ySlat = onStretchers ? ySh + railH / 2 + slatH / 2 : ySh + 0.004;
+    const slatL = onStretchers ? CAB_W - railW * 2 - 0.02 : CAB_W - railW;
     const pRailS = part('Shelf frame rail (side)');
     const pRailF = part('Shelf frame rail (front/back)');
+    const pStr   = onStretchers && part('Shelf stretcher (front to back)');
     const pSlat  = part('Shelf slat');
     for (const sx of [-1, 1])                     // side rails
       reg(pRailS, box(railW, railH, CAB_D, cherry, sx * (CAB_W - railW) / 2, ySh, 0));
     for (const sz of [-1, 1])                     // front and back rails
       reg(pRailF, box(CAB_W - railW * 2, railH, railW, cherry, 0, ySh, sz * (CAB_D - railW) / 2));
+    if (onStretchers) {                           // split the frame into three equal bays
+      // on edge: level with the frame on top, 1cm below it underneath
+      const strW = 0.03, strH = 0.04;
+      const bay = (CAB_W - railW * 2 - strW * 2) / 3;
+      for (const sx of [-1, 1])
+        reg(pStr, box(strW, strH, CAB_D - railW * 2, cherry, sx * (bay + strW) / 2, ySh + (railH - strH) / 2, 0));
+    }
     const N = 6, z0 = -(CAB_D / 2 - railW - 0.035);
-    for (let i = 0; i < N; i++)                   // slats, ends resting in the side rails
-      reg(pSlat, box(CAB_W - railW, 0.024, 0.035, cherryDark, 0, ySlat, z0 + i * (-2 * z0) / (N - 1)));
+    for (let i = 0; i < N; i++)                   // slats, side to side
+      reg(pSlat, box(slatL, slatH, slatD, cherryDark, 0, ySlat, z0 + i * (-2 * z0) / (N - 1)));
   } else {
     reg(part(opts.openBottom ? 'Bottom shelf board' : 'Cabinet bottom board'),
       box(CAB_W, 0.03, CAB_D, cherryDark, 0, BASE_H + 0.015, 0));
@@ -885,8 +911,29 @@ function selectPart(p) {
   partInfo.innerHTML = `<div class="phead">${p.letter ? `<span class="pletter">${p.letter}</span>` : ''}` +
     `<span class="pname">${p.name}</span><span class="pcount">×${p.meshes.length}</span></div>` +
     p.size.map(([label, v]) => `<div class="prowv"><span>${label}</span><b>${cm(v)}</b></div>`).join('') +
-    (p.cuts.length ? `<div class="pnote">Cut plan size: ${p.cuts[0].map(fmt).join(' × ')} cm</div>` : '');
+    (p.cuts.length ? `<div class="pnote">Cut plan size: ${p.cuts[0].map(fmt).join(' × ')} cm</div>` : '') +
+    `<button class="phide">${p.hidden ? 'Show' : 'Hide'} part</button>`;
+  partInfo.querySelector('.phide').onclick = () => setHidden(p, !p.hidden);
 }
+
+// hide or show a part, keeping the parts list, card and "show all" in step
+const showAllBtn = document.getElementById('showAll');
+const allParts = m => [...m.unit.userData.parts, ...m.unit.userData.extras];
+function setHidden(p, hidden) {
+  p.hidden = hidden;
+  for (const o of [...p.meshes, ...p.chips, ...p.trim]) o.visible = !hidden;
+  p.row?.classList.toggle('off', hidden);
+  if (selected === p) partInfo.querySelector('.phide').textContent = `${hidden ? 'Show' : 'Hide'} part`;
+  updateShowAll();
+}
+function updateShowAll() {
+  const n = allParts(MODELS.find(m => m.unit.visible)).filter(p => p.hidden).length;
+  showAllBtn.classList.toggle('open', n > 0);
+  showAllBtn.textContent = `Show all (${n} hidden)`;
+}
+showAllBtn.onclick = () => {
+  for (const p of allParts(MODELS.find(m => m.unit.visible))) if (p.hidden) setHidden(p, false);
+};
 
 // a click (not a drag) on the model selects the part under the pointer
 const raycaster = new THREE.Raycaster();
@@ -899,9 +946,8 @@ renderer.domElement.addEventListener('pointerup', e => {
   const moved = Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]);
   pressAt = null;
   if (moved > (e.pointerType === 'touch' ? 10 : 5)) return;   // fingers wobble
-  const { parts, extras } = MODELS.find(m => m.unit.visible).unit.userData;
   const owner = new Map();
-  for (const p of [...parts, ...extras])
+  for (const p of allParts(MODELS.find(m => m.unit.visible)))
     if (!p.hidden) for (const mesh of p.meshes) owner.set(mesh, p);
   raycaster.setFromCamera(new THREE.Vector2(
     e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), controls.object);
@@ -919,6 +965,7 @@ function setModel(id) {
     if (m.id === id) sizeLabel.textContent = `${Math.round(m.wTop * 100)} × 43 × 179 cm`;
   }
   variantSel.value = id;
+  updateShowAll();
   // a model picked from the menu shows its name on the collapsed button
   const picked = MODELS.find(m => m.id === id);
   const fromMenu = picked !== MODELS[0];
@@ -952,10 +999,7 @@ function renderPartsPanel() {
     row.onclick = () => selectPart(selected === p ? null : p);
     row.querySelector('.peye').onclick = e => {
       e.stopPropagation();
-      p.hidden = !p.hidden;
-      for (const mesh of p.meshes) mesh.visible = !p.hidden;
-      for (const chip of p.chips) chip.visible = !p.hidden;
-      row.classList.toggle('off', p.hidden);
+      setHidden(p, !p.hidden);
     };
     partsPanel.appendChild(row);
   }
@@ -1302,8 +1346,8 @@ function engineeringSnapshots(model) {
       target: [model.wTop / 2 - 0.14, 0.12, -0.16],
       direction: [1.1, 0.35, -1.5],
       halfHeight: 0.14,
-      show: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf slat|Cabinet side panel|Cabinet back panel/.test(name),
-      focus: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf slat/.test(name),
+      show: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf stretcher|Shelf slat|Cabinet side panel|Cabinet back panel/.test(name),
+      focus: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf stretcher|Shelf slat/.test(name),
     },
   ];
   const images = [];
@@ -1327,6 +1371,7 @@ function engineeringSnapshots(model) {
   }
 
   try {
+    for (const p of allParts(model)) for (const o of [...p.meshes, ...p.trim]) o.visible = true;
     MODELS.forEach((m, i) => {
       m.unit.visible = m === model;
       m.unit.userData.dims.visible = false;
@@ -1402,7 +1447,7 @@ function engineeringSnapshots(model) {
       'Cabinet top board', 'Cabinet bottom board', 'Bottom shelf board',
       'Cabinet side panel', 'Cabinet back panel', 'Cubby back panel',
       'Drawer floor board', 'Drawer mid shelf', 'Drawer divider',
-      'Shelf frame rail (side)', 'Shelf frame rail (front/back)', 'Shelf slat',
+      'Shelf frame rail (side)', 'Shelf frame rail (front/back)', 'Shelf stretcher (front to back)', 'Shelf slat',
     ].includes(name);
     const drawerPart = name => name.startsWith('Drawer front') || name.startsWith('Drawer box');
     const cabinetIndex = MODELS.indexOf(model);
@@ -1426,6 +1471,7 @@ function engineeringSnapshots(model) {
             else if (name === 'Cabinet bottom board' || name === 'Bottom shelf board') mesh.position.y -= 0.10;
             else if (name === 'Cabinet side panel') mesh.position.x += Math.sign(x || 1) * 0.12;
             else if (name.includes('back panel')) mesh.position.z -= 0.16;
+            else if (name === 'Shelf slat' && !model.noSides) mesh.position.y -= 0.02;   // lift off the stretchers
             else if (name === 'Drawer divider') mesh.position.x += 0.10;
             else if (name.includes('shelf') || name.includes('Shelf')) mesh.position.y += mesh.position.y > 0.25 ? 0.08 : -0.07;
           }
@@ -1475,6 +1521,7 @@ function engineeringSnapshots(model) {
       });
       m.unit.userData.drawers.forEach((drawer, j) => { drawer.position.z = state.drawers[j]; });
     });
+    for (const p of allParts(model)) for (const o of [...p.meshes, ...p.trim]) o.visible = !p.hidden;
     renderer.setSize(innerWidth, innerHeight, false);
   }
   return { images, details, cabinetViews };
@@ -1496,7 +1543,9 @@ function renderEngineeringReport() {
       ? `The upper drawer housing sits above an open cubby${model.noBack ? ' without a cubby back' : ' with a modeled back panel'}${model.noSides ? ' and without cabinet side panels' : ' with continuous cabinet side panels'}.`
       : 'The cabinet is modeled with side and back panels, a mid shelf, and a center divider for the drawers.',
     model.slatted
-      ? 'The lower shelf is a frame with six modeled slats.'
+      ? (model.noSides
+        ? 'The lower shelf is a frame with six modeled slats.'
+        : 'The lower shelf is a frame divided into three by two front-to-back stretchers on edge (4cm tall, 3cm wide, level with the frame on top and 1cm below it underneath); six slats stand on edge (3.5cm tall, 2.4cm wide) on top of the stretchers and stop short of the side rails.')
       : 'The lower section uses a solid bottom/shelf board.',
     'Drawer boxes are modeled with light paulownia sides, backs, and bottoms. Drawer slides and attachment hardware are not modeled.',
   ];
