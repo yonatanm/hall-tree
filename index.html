@@ -14,29 +14,18 @@
     backdrop-filter: blur(4px);
   }
   #hud b { color: #fff; }
-  #variants {
-    position: fixed; top: 14px; right: 16px; display: flex; gap: 8px;
-    flex-direction: column; align-items: flex-end;
-    font: 13px system-ui, sans-serif;
-  }
   #views {
     position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
     font: 13px system-ui, sans-serif; max-width: 96vw;
   }
-  #variants button, #views button {
+  #views button {
     color: #cfcfd6; background: rgba(0,0,0,.35); border: 1px solid #3a3a44;
     padding: 8px 12px; border-radius: 10px; cursor: pointer;
     backdrop-filter: blur(4px); font: inherit;
   }
-  #variants button.on, #views button.on {
+  #views button.on {
     color: #fff; border-color: #b0622d; background: rgba(176,98,45,.25);
-  }
-  #variantSel {
-    display: none; position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
-    color: #fff; background: rgba(0,0,0,.55); border: 1px solid #b0622d;
-    padding: 8px 12px; border-radius: 10px; font: 13px system-ui, sans-serif;
-    max-width: 92vw;
   }
   #partsPanel {
     position: fixed; left: 16px; bottom: 110px; display: none;
@@ -171,36 +160,16 @@
     #engineeringReport figure, #engineeringReport tr, #engineeringReport .caution { break-inside: avoid; }
     #engineeringReport figure img { background: transparent; border: 0; border-radius: 0; }
   }
-  /* compare view: 9A, 9B and 9C next to each other; only "Show all" stays of the info box */
-  body.comparing #variants, body.comparing #hud > :not(#showAll) { display: none; }
-  body.comparing #hud { top: 52px; font-size: 0; padding: 0; background: none; backdrop-filter: none; }
-  body.comparing #showAll { font-size: 13px; margin: 0; }
-  body.comparing.lastActive #partInfo { right: auto; left: 16px; }
-  body.comparing.lastActive #partsPanel.open + #partInfo { left: 350px; }
-  #compareLabels { display: none; }
-  body.comparing #compareLabels { display: block; }
-  #compareLabels button {
-    position: fixed; transform: translateX(-50%); color: #cfcfd6; background: rgba(0,0,0,.55);
-    border: 1px solid #3a3a44; border-radius: 10px; padding: 8px 14px; cursor: pointer;
-    font: 600 14px system-ui, sans-serif; white-space: nowrap;
-  }
-  #compareLabels.rows button { transform: translateX(-100%); }
-  #compareLabels button.on { color: #fff; border-color: #b0622d; }
   #menuBtn, .sheetHead { display: none; }
-  /* phones, portrait or landscape: a top bar (model + menu), everything else behind the menu */
+  /* phones, portrait or landscape: everything sits behind the menu button */
   @media screen and (max-width: 640px), screen and (max-height: 480px) {
-    #variants { display: none; }      /* buttons replaced by the dropdown */
-    #variantSel {
-      display: block; top: 10px; left: 10px; transform: none; box-sizing: border-box;
-      width: calc(100vw - 76px); max-width: 340px; height: 46px; font-size: 16px;
-    }
     #menuBtn {
       display: block; position: fixed; top: 10px; right: 10px; width: 46px; height: 46px;
       color: #fff; background: rgba(0,0,0,.55); border: 1px solid #b0622d;
       border-radius: 10px; font-size: 22px; line-height: 1; z-index: 6; cursor: pointer;
     }
     #hud {
-      top: 62px; left: 10px; right: auto; padding: 4px 8px; font-size: 12px;
+      top: 10px; left: 10px; right: 66px; padding: 4px 8px; font-size: 12px;
       background: none; backdrop-filter: none;
     }
     #hud .hint { display: none; }
@@ -234,12 +203,6 @@
     #partInfo .pnote { margin-top: 2px; }
     #partInfo .phide { min-height: 40px; margin-top: 6px; }
     #showAll { min-height: 40px; }
-    /* compare: a small card at the edge, on the far side from the model it describes */
-    body.comparing #hud { top: 68px; }
-    body.comparing #partInfo .pnote { display: none; }
-    body.comparing #partInfo .phide { width: auto; padding: 4px 12px; }
-    body.comparing.lastActive #partInfo, body.comparing.lastActive #partsPanel.open + #partInfo { left: 10px; right: 10px; }
-    body.comparing.lastActive #partsPanel:not(.open) + #partInfo { top: 112px; bottom: auto; }
     body:has(#partsPanel.open) #showAll { display: none; }   /* the card sits there; the list has its own 👁 */
     #cutplan, #engineeringReport { padding: 14px 12px 40px; }
     #cutplan .planBtns, #engineeringReport .reportBtns {
@@ -260,7 +223,7 @@
   }
   /* landscape phones: the parts list and card sit at the sides of the model */
   @media screen and (max-height: 480px) and (orientation: landscape) {
-    #hud { top: 18px; left: 360px; }
+    #hud { left: 300px; }
     #partsPanel { right: auto; width: 290px; top: 64px; max-height: none; border-radius: 0 14px 0 0; }
     #partInfo, #partsPanel:not(.open) + #partInfo { left: auto; top: 64px; bottom: auto; width: 200px; }
     #partInfo .prowv { display: flex; margin-right: 0; }
@@ -276,8 +239,6 @@
   Click a part — dimensions, hide</span>
   <button id="showAll"></button>
 </div>
-<div id="variants"></div>
-<select id="variantSel" aria-label="Model"></select>
 <button id="menuBtn" aria-label="Menu" aria-controls="views" aria-expanded="false">☰</button>
 <div id="views">
   <button data-view="threeQ">¾ view</button>
@@ -286,7 +247,6 @@
   <button data-view="back">Back</button>
   <button data-view="left">Left</button>
   <button data-view="top">Top</button>
-  <button id="compareBtn">⚖ Compare 9A·9B·9C</button>
   <button id="orthoBtn">⬜ Ortho</button>
   <button id="drawerBtn">🗄 Drawers</button>
   <button id="dimBtn">📏 Dimensions</button>
@@ -295,7 +255,6 @@
   <button id="engineeringBtn">🖨 Engineering print</button>
   <button id="photoBtn">📷 Photo</button>
 </div>
-<div id="compareLabels"></div>
 <div id="partsPanel"></div>
 <div id="partInfo" aria-live="polite"></div>
 <div id="cutplan"></div>
@@ -329,13 +288,11 @@ const BAR_H     = 0.10;   // mid crossbar board height 10cm
 
 const CAB_TOP = BASE_H + DRAWER_H * 2 + 0.03;  // ≈0.49 — cabinet top surface
 
-// One layout in three design languages (see STYLES); the first is the default.
 // Parts have their own letters. One size rule for the whole piece:
 //   every board is 2cm thick · legs are two boards thick, 4 × 6cm
 //   every stick (frame, stretchers, slats) is 4 × 2cm
-const MODELS = [['a', 'Japanese-Danish'], ['b', 'Mid-century'], ['c', 'Craftsman']].map(([style, label]) => ({
-  id: `9${style}`, name: `Model 9${style.toUpperCase()} · ${label}`, style,
-}));
+const EDGE = 0.002, SEGS = 3;   // every edge is softly rounded
+const LIFT = 0.012;             // rise of the shallow arc on the crossbar and back rail
 
 // ---------- renderer / scene / camera ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -355,26 +312,8 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 10
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.9, 0);
-let comparing = false, dimsOn = false;
-// the screen area for models: all of it, or equal panes in the compare view
-// (columns, or rows on a tall screen), clear of the buttons
-function getPanes() {
-  if (!comparing) return [{ x: 0, y: 0, w: innerWidth, h: innerHeight }];
-  const phone = getComputedStyle(document.getElementById('menuBtn')).display !== 'none';
-  const top = phone ? 62 : 8;
-  const bottom = phone ? 0 : document.getElementById('views').offsetHeight + 24;
-  const W = innerWidth, H = innerHeight - top - bottom;
-  return [0, 1, 2].map(i => (W < H
-    ? { x: 0, y: top + i * H / 3, w: W, h: H / 3 }
-    : { x: i * W / 3, y: top, w: W / 3, h: H }));
-}
-const viewAspect = () => { const [p] = getPanes(); return p.w / p.h; };
 // tall narrow screens need the camera further back to fit the full width
 function fitToScreen(pos) {
-  if (comparing) {   // fill the pane: 2m tall and 1.45m wide, or 2m with the dimension labels
-    const d = Math.max(1.0, (dimsOn ? 1.0 : 0.72) / viewAspect()) / Math.tan(Math.PI / 8) + 0.35;
-    return new THREE.Vector3(...pos).sub(controls.target).setLength(d).add(controls.target);
-  }
   const k = Math.max(1, 0.53 / (innerWidth / innerHeight));
   return new THREE.Vector3(...pos).sub(controls.target).multiplyScalar(k).add(controls.target);
 }
@@ -407,16 +346,6 @@ const floorMat   = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 
 const dimMat = new THREE.LineBasicMaterial({
   color: 0xffcf8a, depthTest: false, transparent: true, opacity: 0.95,
 });
-
-// ---------- design languages ----------
-// edge = how far every edge is eased (segs 1 = flat chamfer, more = rounded);
-// accent = cherry end grain, a shade deeper, for wedges and pins;
-// taper = how much the legs slim down towards the floor (front, back)
-const STYLES = {
-  a: { edge: 0.002, segs: 3, taper: [0.018, 0.022], curve: 'arc',   lift: 0.012, accent: 0x8f4d2a },
-  b: { edge: 0.006, segs: 5, taper: [0.020, 0.026], curve: 'bow',   lift: 0.022, accent: 0x8f4d2a },
-  c: { edge: 0.004, segs: 1, taper: [0, 0],         curve: 'cloud', lift: 0.016, accent: 0x8f4d2a },
-};
 
 // tileable grain, 1.2m along × 0.3m across; tinted by each material's color
 const grainTex = (() => {
@@ -453,11 +382,7 @@ const roomEnv = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment
 const grained = (color, roughness) => new THREE.MeshStandardMaterial(
   { color, roughness, map: grainTex, envMap: roomEnv, envMapIntensity: 0.45 });
 const cherry = grained(0xb5683a, 0.5);   // one cherry for every part
-for (const st of Object.values(STYLES)) {
-  st.accentMat = grained(st.accent, 0.45);
-  st.brassMat = new THREE.MeshStandardMaterial(
-    { color: 0xc9a35a, roughness: 0.28, metalness: 1, envMap: roomEnv, envMapIntensity: 1 });
-}
+const accentMat = grained(0x8f4d2a, 0.45);   // cherry end grain, a shade deeper, for wedges and pins
 
 // UVs in metres with the grain along one local axis. g: { axis, u0, su, sv }
 // lets neighbouring boards share one continuous run
@@ -488,13 +413,13 @@ function applyGrain(mesh, g, seed) {
 
 // extrude a shape to an exact thickness with eased edges; keeps a sharp twin
 // for selection outlines and the engineering drawings
-function easedExtrude(shape, depth, edge, segs) {
+function easedExtrude(shape, depth, edge = EDGE) {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: depth - 2 * edge, bevelEnabled: edge > 0, bevelThickness: edge, bevelSize: edge,
-    bevelOffset: -edge, bevelSegments: segs, curveSegments: 24,
+    bevelOffset: -edge, bevelSegments: SEGS,
   });
   geo.translate(0, 0, edge);
-  geo.userData.outline = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 });
+  geo.userData.outline = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
   return geo;
 }
 const polygon = pts => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -560,15 +485,13 @@ function makeChip(letter) {
   return chip;
 }
 
-// ============ the hall tree, in one of the styles ============
-function buildModel(style) {
+// ============ the hall tree ============
+function buildModel() {
   const unit = new THREE.Group();
-  const st = STYLES[style];
 
   // parts registry: every mesh belongs to a named part; unique parts get
   // letters (A, B, C…) for the parts panel and, later, the cutting plan
   const parts = [];
-  const extras = [];   // clickable, but not wood: no letter, not in the cut plan
   function part(name, grain) {
     // parts sharing a `grain` tag are cut consecutively from one beam so
     // the wood grain flows continuously across them (waterfall match)
@@ -595,7 +518,7 @@ function buildModel(style) {
   let boxParent = unit;   // switched to the cabinet group further down
   function box(w, h, d, mat, x, y, z, parent = boxParent) {
     const sharp = new THREE.BoxGeometry(w, h, d);
-    const geo = new RoundedBoxGeometry(w, h, d, st.segs, Math.min(st.edge, Math.min(w, h, d) * 0.3));
+    const geo = new RoundedBoxGeometry(w, h, d, SEGS, Math.min(EDGE, Math.min(w, h, d) * 0.3));
     geo.parameters = sharp.parameters;   // reg() reads the real size from here
     geo.userData.outline = sharp;
     const m = new THREE.Mesh(geo, mat);
@@ -625,33 +548,28 @@ function buildModel(style) {
     const geo = new THREE.ExtrudeGeometry(polygon([[x0, -w0 / 2], [x1, -w1 / 2], [x1, w1 / 2], [x0, w0 / 2]]),
       { depth: t, bevelEnabled: false });
     geo.translate(0, 0, -t / 2);
-    const m = solid(geo, st.accentMat, x, y, z);
+    const m = solid(geo, accentMat, x, y, z);
     m.userData.grain = { axis: 0 };
     return trim(p, m);
   }
   // board running along x, from a (z, y) side profile
-  function boardX(len, pts, mat, y, z, edge = st.edge) {
-    const m = solid(easedExtrude(polygon(pts.map(([pz, py]) => [-pz, py])), len, edge, st.segs), mat, -len / 2, y, z);
+  function boardX(len, pts, mat, y, z, edge = EDGE) {
+    const m = solid(easedExtrude(polygon(pts.map(([pz, py]) => [-pz, py])), len, edge), mat, -len / 2, y, z);
     m.rotation.y = Math.PI / 2;
     return m;
   }
-  // thick board that looks thin: the underside is planed away towards the front
-  const thinFront = (d, t, front, run) => [
-    [-d / 2, -t / 2], [d / 2 - run, -t / 2], [d / 2, t / 2 - front], [d / 2, t / 2], [-d / 2, t / 2]];
-  // rail whose long edges carry the style's curve; which = the edge that is shaped
+  // plain d × t side profile for boardX
+  const rect = (d, t) => [[-d / 2, -t / 2], [d / 2, -t / 2], [d / 2, t / 2], [-d / 2, t / 2]];
+  // rail whose long edges carry a shallow arc; which = the edge that is shaped
   function shapedRail(len, h, t, which, mat, y, z) {
     const N = 64, top = [], bottom = [];
     for (let i = 0; i <= N; i++) {
       const q = -1 + 2 * i / N, x = q * len / 2;
-      const rise = st.curve === 'cloud'
-        ? THREE.MathUtils.smoothstep(-Math.abs(q), -0.80, -0.68)   // Greene & Greene "cloud lift"
-        : 1 - q * q;
-      const crest = h / 2 - st.lift * (1 - rise);
-      top.push([x, which === 'top' ? (st.curve === 'arc' ? h / 2 - st.lift * rise : crest)
-        : st.curve === 'bow' ? crest : h / 2]);
-      bottom.push([x, -h / 2 + (which === 'bottom' ? st.lift * rise : 0)]);
+      const rise = LIFT * (1 - q * q);
+      top.push([x, h / 2 - (which === 'top' ? rise : 0)]);
+      bottom.push([x, -h / 2 + (which === 'bottom' ? rise : 0)]);
     }
-    return solid(easedExtrude(polygon([...bottom, ...top.reverse()]), t, Math.min(st.edge, t * 0.25), st.segs),
+    return solid(easedExtrude(polygon([...bottom, ...top.reverse()]), t),
       mat, 0, y, z - t / 2);
   }
 
@@ -694,30 +612,24 @@ function buildModel(style) {
   const yD  = H_TOTAL - S_TOP * (zTF - ZF);    // crown height at the leg's front face
 
   // side profiles in (z, y); u = -z so the extrusion axis maps to world +x.
-  // The inner edges slim down from cabinet height to the floor: a straight
-  // taper (A), a curved one (B) or none (C). The slanted cut continues
-  // across the back leg's top.
+  // The inner edges taper from cabinet height to the floor. The slanted cut
+  // continues across the back leg's top.
   const yRr = H_TOTAL - S_TOP * (zTF - (Z_BACK - BACK_D / 2));
-  const [tf, tb] = st.taper, ys = CAB_TOP + 0.01, yc = 0.2;
-  const taperTo = (shape, xc, x, y) =>
-    (st.curve === 'bow' ? shape.quadraticCurveTo(xc, yc, x, y) : shape.lineTo(x, y));
-  const f = new THREE.Shape();
-  f.moveTo(-(zr0 + tf), 0);                    // rear bottom
-  f.lineTo(-(zr0 + wH), 0);                    // front bottom
-  f.lineTo(-zTF, H_TOTAL);                     // front top corner — highest point
-  f.lineTo(-(zr0 - tanT * yDr), yDr);          // rear top corner on the crown line
-  if (tf) {
-    f.lineTo(-(zr0 - tanT * ys), ys);
-    taperTo(f, -(zr0 - tanT * yc), -(zr0 + tf), 0);
-  }
-  const b = new THREE.Shape();
-  b.moveTo(-(Z_BACK - BACK_D / 2), 0);         // rear bottom
-  b.lineTo(-(ZF - tb), 0);                     // front bottom
-  if (tb) taperTo(b, -ZF, -ZF, ys);
-  b.lineTo(-ZF, yD);                           // front top (meets the diagonal)
-  b.lineTo(-(Z_BACK - BACK_D / 2), yRr);       // rear top, lower
-  const frontGeo = easedExtrude(f, LEG_X, st.edge, st.segs);
-  const backGeo = easedExtrude(b, LEG_X, st.edge, st.segs);
+  const TAPER_F = 0.018, TAPER_B = 0.022, yTaper = CAB_TOP + 0.01;
+  const frontGeo = easedExtrude(polygon([
+    [-(zr0 + TAPER_F), 0],                     // rear bottom
+    [-(zr0 + wH), 0],                          // front bottom
+    [-zTF, H_TOTAL],                           // front top corner — highest point
+    [-(zr0 - tanT * yDr), yDr],                // rear top corner on the crown line
+    [-(zr0 - tanT * yTaper), yTaper],          // where the taper starts
+  ]), LEG_X);
+  const backGeo = easedExtrude(polygon([
+    [-(Z_BACK - BACK_D / 2), 0],               // rear bottom
+    [-(ZF - TAPER_B), 0],                      // front bottom
+    [-ZF, yTaper],                             // where the taper starts
+    [-ZF, yD],                                 // front top (meets the diagonal)
+    [-(Z_BACK - BACK_D / 2), yRr],             // rear top, lower
+  ]), LEG_X);
 
   const pFront = part('Front leg (diagonal)');
   const pBack  = part('Back leg');
@@ -753,44 +665,32 @@ function buildModel(style) {
         [zRearD - ZF + 0.016, blkH, LEG_X]);
       // dowel caps on both members, pinning the block
       for (const zc of [zRearD + wH / 2, Z_BACK]) {
-        const cap = new THREE.Mesh(style === 'c'
-          ? new THREE.BoxGeometry(0.012, 0.008, 0.012)      // square pegs
-          : new THREE.CylinderGeometry(0.006, 0.006, 0.003, 24),
-          style === 'b' ? st.brassMat : st.accentMat);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.003, 24), accentMat);
         cap.rotation.z = Math.PI / 2;
         cap.position.set(sx * (xLeg + LEG_X / 2), yBlk, zc);
         cap.userData.engineeringPart = 'Leg joint block';
         unit.add(cap);
         pBlk.trim.push(cap);
       }
-      if (style !== 'b') {   // the block's wedged tenon shows on the leg's front face
-        const tilt = Math.atan(tanT), zFace = zr0 - tanT * yBlk + wH;
-        for (const [h, t, mat] of [[0.032, 0.003, cherry], [0.004, 0.0045, st.accentMat]])
-          trim(pBlk, box(0.015, h, t, mat, sx * xLeg, yBlk, zFace)).rotation.x = -tilt;
-      }
+      // the block's wedged tenon shows on the leg's front face
+      const tilt = Math.atan(tanT), zFace = zRearD + wH;
+      for (const [h, t, mat] of [[0.032, 0.003, cherry], [0.004, 0.0045, accentMat]])
+        trim(pBlk, box(0.015, h, t, mat, sx * xLeg, yBlk, zFace)).rotation.x = -tilt;
     }
   }
 
   // small wooden coat pegs on the outer faces of the legs
   {
     const pPeg = part('Coat peg');
+    // flared pin: (radius, distance from the leg)
+    const profile = [[0, -0.005], [0.0065, -0.005], [0.006, 0.02], [0.0075, 0.045], [0.010, 0.061], [0.009, 0.064], [0, 0.065]]
+      .map(q => new THREE.Vector2(...q));
     const peg = (y, z, sx) => {
-      // (radius, distance from the leg) — a flared pin, a turned knob, a square pin
-      const turned = {
-        a: [[0, -0.005], [0.0065, -0.005], [0.006, 0.02], [0.0075, 0.045], [0.010, 0.061], [0.009, 0.064], [0, 0.065]],
-        b: [[0, -0.005], [0.007, -0.005], [0.0055, 0.018], [0.0065, 0.032], [0.0125, 0.040], [0.015, 0.048], [0.012, 0.055], [0.006, 0.059], [0, 0.060]],
-      }[style];
-      const m = turned
-        ? solid(new THREE.LatheGeometry(turned.map(q => new THREE.Vector2(...q)), 28), cherry, 0, y, z)
-        : box(0.015, 0.060, 0.015, cherry, 0, y, z);
-      if (turned) m.geometry.userData.outline =   // coarse twin, so the drawings show its shape
-        new THREE.LatheGeometry(turned.map(q => new THREE.Vector2(...q)), 8);
-      else for (const g of [m.geometry, m.geometry.userData.outline]) g.translate(0, 0.025, 0);
+      const m = solid(new THREE.LatheGeometry(profile, 28), cherry, 0, y, z);
+      m.geometry.userData.outline = new THREE.LatheGeometry(profile, 8);   // coarse twin, so the drawings show its shape
       m.position.x = sx * (xLeg + LEG_X / 2);
       m.rotation.z = -sx * (Math.PI / 2 - Math.atan(tanT));   // tilted up at the legs' own angle
-      const len = { a: 0.07, b: 0.065, c: 0.06 }[style];
-      reg(pPeg, m, style === 'c' ? [len, 0.02, 0.02] : [len, 0.03, 0.03], [['Length', len],
-        style === 'c' ? ['Square', 0.015] : ['Largest diameter', style === 'a' ? 0.02 : 0.03]]);
+      reg(pPeg, m, [0.07, 0.03, 0.03], [['Length', 0.07], ['Largest diameter', 0.02]]);
     };
     for (const sx of [-1, 1]) {
       peg(1.56, Z_BACK, sx);                       // back leg
@@ -804,7 +704,10 @@ function buildModel(style) {
   const Z_SHELF = -D_BOTTOM / 2 + D_TOP / 2;
   {
     const w = W_IN;
-    const pts = style === 'c' ? thinFront(D_TOP, SHELF_T, SHELF_T, 0.001) : thinFront(D_TOP, SHELF_T, 0.014, 0.06);
+    // thick board that looks thin: the underside is planed away towards the front
+    const front = 0.014, run = 0.06;
+    const pts = [[-D_TOP / 2, -SHELF_T / 2], [D_TOP / 2 - run, -SHELF_T / 2], [D_TOP / 2, SHELF_T / 2 - front],
+      [D_TOP / 2, SHELF_T / 2], [-D_TOP / 2, SHELF_T / 2]];
     const pShelf = part('Top shelf'), yS = SHELF_BOT + SHELF_T / 2, inLeg = 0.01;
     reg(pShelf, boardX(w, pts, cherry, yS, Z_SHELF), [w + 2 * inLeg, D_TOP, SHELF_T],
       [['Length (with dovetails)', w + 2 * inLeg], ['Length (between legs)', w], ['Width', D_TOP], ['Thickness', SHELF_T]]);
@@ -817,38 +720,22 @@ function buildModel(style) {
       [['Length (with dovetails)', W_TOTAL], ['Length (between legs)', w], ['Width', BACKRAIL_H], ['Thickness', 0.02]]);
     for (const sx of [-1, 1])   // dovetailed laps in the rear of the back legs
       tail(parts.at(-1), 0, sx, LEG_X + 0.0004, 0.036, 0.048, 0.0208, sx * w / 2,
-        SHELF_TOP + BACKRAIL_H / 2 - (st.curve === 'arc' ? 0 : st.lift / 2), Z_BACK - BACK_D / 2 + 0.01);
+        SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.01);
   }
 
   // ---------- clothes rail, 10.5cm under the shelf ----------
   {
-    // round bar between the two diagonal planks: wood, or brass in style B
+    // round bar between the two diagonal planks
     const railY = SHELF_BOT - SHELF_GAP;
     const zBar = zr0 - tanT * railY + wH / 2;   // diagonal plank center here
-    const metal = style === 'b';
-    const rBar = metal ? 0.010 : 0.015;
-    let barGeo = new THREE.CylinderGeometry(rBar, rBar, L_BAR, style === 'c' ? 8 : 20);
-    if (style === 'c') {   // octagonal: flat facets
-      barGeo = barGeo.toNonIndexed();
-      barGeo.computeVertexNormals();
-    }
+    const rBar = 0.015;
+    const barGeo = new THREE.CylinderGeometry(rBar, rBar, L_BAR, 20);
     barGeo.userData.outline = new THREE.CylinderGeometry(rBar, rBar, L_BAR, 8);
-    const bar = new THREE.Mesh(barGeo, metal ? st.brassMat : cherry);
+    const bar = new THREE.Mesh(barGeo, cherry);
     bar.rotation.z = Math.PI / 2;
     bar.position.set(0, railY, zBar);
     bar.castShadow = true;
-    if (metal) {
-      const rail = { name: 'Hanging rail (brass)', meshes: [bar], chips: [], cuts: [], trim: [], hidden: false,
-        size: [['Length', L_BAR], ['Diameter', rBar * 2]] };
-      extras.push(rail);
-      unit.add(bar);
-      for (const sx of [-1, 1]) {   // collars where it enters the legs
-        const collar = solid(new THREE.CylinderGeometry(0.016, 0.016, 0.005, 32), st.brassMat,
-          sx * (xLeg - LEG_X / 2 - 0.0025), railY, zBar);
-        collar.rotation.z = Math.PI / 2;
-        trim(rail, collar);
-      }
-    } else unit.add(reg(part('Hanging bar (wood)'), bar, [L_BAR, 0.03, 0.03],
+    unit.add(reg(part('Hanging bar (wood)'), bar, [L_BAR, 0.03, 0.03],
       [['Length', L_BAR], ['Diameter', rBar * 2]]));
   }
 
@@ -861,8 +748,7 @@ function buildModel(style) {
     const pBar = part('Mid crossbar');
     reg(pBar, shapedRail(w, BAR_H, 0.02, 'bottom', cherry, barY, zBar), [W_TOTAL, BAR_H, 0.02],
       [['Length (with dovetails)', W_TOTAL], ['Length (between legs)', w], ['Width', BAR_H], ['Thickness', 0.02]]);
-    const yTail = barY - (st.curve === 'bow' ? st.lift / 2 : 0);   // bowed bars are lower at the ends
-    for (const sx of [-1, 1]) tail(pBar, 0, sx, LEG_X + 0.0004, 0.052, 0.068, 0.0208, sx * w / 2, yTail, zBar);
+    for (const sx of [-1, 1]) tail(pBar, 0, sx, LEG_X + 0.0004, 0.052, 0.068, 0.0208, sx * w / 2, barY, zBar);
   }
 
   // ---------- drawer cabinet: one drawer row over an open shelf, on a 10cm base ----------
@@ -876,44 +762,6 @@ function buildModel(style) {
 
   // drawer fronts: inset with an even reveal, both cut from one board
   const FRONT_H = 0.165, FRONT_W = 0.435;   // leaves about 3mm all round
-  let pPull = null;
-  function styledFront(pFront, w, x, zF, g) {
-    const side = Math.sign(x), h = FRONT_H, T = T_FRONT;
-    let front;
-    if (style === 'a') {
-      // one shallow scoop shared by the pair, deepest where the fronts meet
-      const S = 0.17, D = 0.026, top = [];
-      for (let i = 0; i <= 40; i++) {
-        const k = i / 40;
-        top.push([-side * (w / 2 - k * S), h / 2 - D * 0.5 * (1 + Math.cos(Math.PI * k))]);
-      }
-      front = solid(easedExtrude(polygon([
-        [-side * w / 2, -h / 2], ...top, [side * w / 2, h / 2], [side * w / 2, -h / 2]]), T, st.edge, st.segs),
-        cherry, 0, 0, zF - T / 2, g);
-    } else {
-      front = box(w, h, T, cherry, 0, 0, zF, g);
-      pPull = pPull || part('Drawer front pull');
-      const zp = zF + T / 2;
-      if (style === 'b') {
-        const lens = new THREE.SphereGeometry(1, 40, 24).scale(0.06, 0.010, 0.0125);
-        lens.computeVertexNormals();
-        lens.userData.outline = new THREE.SphereGeometry(1, 8, 6).scale(0.06, 0.010, 0.0125);
-        reg(pPull, solid(lens, cherry, 0, 0.022, zp + 0.013, g), [0.12, 0.025, 0.02]);
-        for (const dx of [-0.028, 0.028]) {
-          const post = solid(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 16), st.brassMat, dx, 0.022, zp + 0.004, g);
-          post.rotation.x = Math.PI / 2;
-          trim(pPull, post);
-        }
-      } else {
-        reg(pPull, box(0.13, 0.02, 0.02, cherry, 0, 0.022, zp + 0.01, g));
-        for (const dx of [-0.045, 0.045])
-          trim(pPull, box(0.008, 0.008, 0.003, st.accentMat, dx, 0.022, zp + 0.0205, g));
-      }
-    }
-    front.userData.grain = { axis: 0, u0: x };   // grain runs on from one front to the next
-    reg(pFront, front, [w, h, T]);
-  }
-
   // each drawer is a group (front + pull + box) that can slide open
   const drawers = [];
   const pBoxSide = part('Drawer box side');   // same size in every drawer
@@ -923,9 +771,19 @@ function buildModel(style) {
     g.position.set(x, y, 0);
     cab.add(g);
     drawers.push(g);
-    styledFront(pFront, w, x, zF, g);
+    // one shallow scoop shared by the pair, deepest where the fronts meet
+    const side = Math.sign(x), h = FRONT_H, S = 0.17, D = 0.026, scoop = [];
+    for (let i = 0; i <= 40; i++) {
+      const k = i / 40;
+      scoop.push([-side * (w / 2 - k * S), h / 2 - D * 0.5 * (1 + Math.cos(Math.PI * k))]);
+    }
+    const front = solid(easedExtrude(polygon([
+      [-side * w / 2, -h / 2], ...scoop, [side * w / 2, h / 2], [side * w / 2, -h / 2]]), T_FRONT),
+      cherry, 0, 0, zF - T_FRONT / 2, g);
+    front.userData.grain = { axis: 0, u0: x };   // grain runs on from one front to the next
+    reg(pFront, front, [w, h, T_FRONT]);
     // the box behind the front: two sides, a back, a bottom
-    const bw = w - 0.04, bd = CAB_D - 0.07, bh = style === 'a' ? 0.11 : 0.12;   // A: stays below the scoop
+    const bw = w - 0.04, bd = CAB_D - 0.07, bh = 0.11;   // stays below the scoop
     const zB = zF - T_FRONT / 2 - bd / 2;
     for (const s of [-1, 1])
       reg(pBoxSide, box(T_BOX, bh, bd, cherry, s * (bw - T_BOX) / 2, 0, zB, g));
@@ -935,7 +793,7 @@ function buildModel(style) {
       const y0 = -bh / 2 + pitch * (i + 0.5);
       const pin = solid(new THREE.ExtrudeGeometry(polygon(
         [[0, y0 - 0.010], [0, y0 + 0.010], [0.012, y0 + 0.005], [0.012, y0 - 0.005]]),
-        { depth: 0.001, bevelEnabled: false }), st.accentMat, s * bw / 2 - 0.0005, 0, zF - T_FRONT / 2, g);
+        { depth: 0.001, bevelEnabled: false }), accentMat, s * bw / 2 - 0.0005, 0, zF - T_FRONT / 2, g);
       pin.rotation.y = Math.PI / 2;
       trim(pFront, pin);
     }
@@ -957,7 +815,7 @@ function buildModel(style) {
   {
     const len = CAB_W - 2 * T_CASE;
     const pTop = part('Cabinet top board', 'wrap');
-    const top = boardX(len, thinFront(topD, T_TOP, T_TOP, 0.001), cherry, CAB_TOP - T_TOP / 2, lip / 2, JOINT_EDGE);
+    const top = boardX(len, rect(topD, T_TOP), cherry, CAB_TOP - T_TOP / 2, lip / 2, JOINT_EDGE);
     top.userData.grain = { axis: 2, u0: -len / 2, sv: -1 };
     reg(pTop, top, [CAB_W, topD, T_TOP]);
     for (let i = 0; i <= TAILS; i++) {
@@ -971,7 +829,7 @@ function buildModel(style) {
         trim(pTop, pin);
         // end grain of the pin, on the outside of the box
         const end = solid(new THREE.ExtrudeGeometry(polygon([[-zb0, yBase], [-zb1, yBase], [-zt1, CAB_TOP], [-zt0, CAB_TOP]]),
-          { depth: 0.0006, bevelEnabled: false }), st.accentMat, sx * CAB_W / 2 - 0.0003, 0, 0);
+          { depth: 0.0006, bevelEnabled: false }), accentMat, sx * CAB_W / 2 - 0.0003, 0, 0);
         end.rotation.y = Math.PI / 2;
         trim(pTop, end);
       }
@@ -1045,10 +903,10 @@ function buildModel(style) {
       for (const sz of [-1, 1]) {
         const geo = new THREE.ExtrudeGeometry(polygon([[sx * 0.005, 0], [sx * 0.005, -inRail], [-sx * 0.009, -inRail], [-sx * 0.005, 0]]),
           { depth: 0.0008, bevelEnabled: false });
-        trim(pSidePanel, solid(geo, st.accentMat, sx * (CAB_W - T_CASE) / 2, sideY0, sz * CAB_D / 2 - 0.0004));
+        trim(pSidePanel, solid(geo, accentMat, sx * (CAB_W - T_CASE) / 2, sideY0, sz * CAB_D / 2 - 0.0004));
       }
       for (const [a, b] of tailsZ)   // end grain of the tails, on top of the box
-        trim(pSidePanel, solid(new THREE.BoxGeometry(T_CASE, 0.0006, b - a), st.accentMat,
+        trim(pSidePanel, solid(new THREE.BoxGeometry(T_CASE, 0.0006, b - a), accentMat,
           sx * (CAB_W - T_CASE) / 2, CAB_TOP, (a + b) / 2));
     }
     reg(part('Cabinet back panel'),
@@ -1071,17 +929,14 @@ function buildModel(style) {
   // slides mount on its faces, so it runs back panel to front edge
   const divZ1 = CAB_D / 2 - T_FRONT, divD = divZ1 + CAB_D / 2 - T_BACK;
   reg(part('Drawer divider'),
-    style === 'a'   // top front corner cut away, so it cannot be seen through the scoop
-      ? boardX(T_CASE, [[divZ1 - divD, yMid], [divZ1, yMid], [divZ1, yBase - 0.06], [divZ1 - 0.12, yBase - 0.06],
-        [divZ1 - 0.12, yBase], [divZ1 - divD, yBase]], cherry, 0, 0)
-      : box(T_CASE, yBase - yMid, divD, cherry, 0, (yMid + yBase) / 2, divZ1 - divD / 2),
+    // top front corner cut away, so it cannot be seen through the scoop
+    boardX(T_CASE, [[divZ1 - divD, yMid], [divZ1, yMid], [divZ1, yBase - 0.06], [divZ1 - 0.12, yBase - 0.06],
+      [divZ1 - 0.12, yBase], [divZ1 - divD, yBase]], cherry, 0, 0),
     [divD, yBase - yMid, T_CASE]);
 
   parts.forEach((p, i) => {   // grain along every board
-    for (const mesh of [...p.meshes, ...p.trim]) {
-      if (mesh.material === st.brassMat) continue;
+    for (const mesh of [...p.meshes, ...p.trim])
       applyGrain(mesh, mesh.userData.grain, p.grain ? 1 : i + 2);
-    }
   });
 
   // ---------- dimension overlay (sheet measurements, sticky labels) ----------
@@ -1153,29 +1008,13 @@ function buildModel(style) {
 
   unit.userData.dims = dims;
   unit.userData.parts = parts;
-  unit.userData.extras = extras;
   unit.userData.chips = chips;
   unit.userData.drawers = drawers;
   return unit;
 }
 
-// ---------- build all models, wire the variant switcher ----------
-const variantsEl = document.getElementById('variants');
-const variantSel = document.getElementById('variantSel');
-for (const m of MODELS) {
-  m.unit = buildModel(m.style);
-  m.unit.visible = false;
-  scene.add(m.unit);
-  m.btn = document.createElement('button');
-  m.btn.textContent = m.name;
-  m.btn.onclick = () => setModel(m.id);
-  variantsEl.appendChild(m.btn);
-  const opt = document.createElement('option');
-  opt.value = m.id;
-  opt.textContent = m.name;
-  variantSel.appendChild(opt);
-}
-variantSel.onchange = () => { const id = variantSel.value; setCompare(false); setModel(id); };
+const model = { name: 'Model 9A · Japanese-Danish', unit: buildModel() };
+scene.add(model.unit);
 
 // ---------- selected part: highlight + dimensions card ----------
 const partInfo = document.getElementById('partInfo');
@@ -1207,17 +1046,16 @@ function selectPart(p) {
   }
   p.row?.classList.add('sel');
   p.row?.scrollIntoView({ block: 'nearest' });
-  partInfo.innerHTML = `<div class="phead">${p.letter ? `<span class="pletter">${p.letter}</span>` : ''}` +
+  partInfo.innerHTML = `<div class="phead"><span class="pletter">${p.letter}</span>` +
     `<span class="pname">${p.name}</span><span class="pcount">×${p.meshes.length}</span></div>` +
     p.size.map(([label, v]) => `<div class="prowv"><span>${label}</span><b>${cm(v)}</b></div>`).join('') +
-    (p.cuts.length ? `<div class="pnote">Cut plan size: ${p.cuts[0].map(fmt).join(' × ')} cm</div>` : '') +
+    `<div class="pnote">Cut plan size: ${p.cuts[0].map(fmt).join(' × ')} cm</div>` +
     `<button class="phide">${p.hidden ? 'Show' : 'Hide'} part</button>`;
   partInfo.querySelector('.phide').onclick = () => setHidden(p, !p.hidden);
 }
 
 // hide or show a part, keeping the parts list, card and "show all" in step
 const showAllBtn = document.getElementById('showAll');
-const allParts = m => [...m.unit.userData.parts, ...m.unit.userData.extras];
 function setHidden(p, hidden) {
   p.hidden = hidden;
   for (const o of [...p.meshes, ...p.chips, ...p.trim]) o.visible = !hidden;
@@ -1226,12 +1064,12 @@ function setHidden(p, hidden) {
   updateShowAll();
 }
 function updateShowAll() {
-  const n = allParts(MODELS.find(m => m.unit.visible)).filter(p => p.hidden).length;
+  const n = model.unit.userData.parts.filter(p => p.hidden).length;
   showAllBtn.classList.toggle('open', n > 0);
   showAllBtn.textContent = `Show all (${n} hidden)`;
 }
 showAllBtn.onclick = () => {
-  for (const p of allParts(MODELS.find(m => m.unit.visible))) if (p.hidden) setHidden(p, false);
+  for (const p of model.unit.userData.parts) if (p.hidden) setHidden(p, false);
 };
 
 // a click (not a drag) on the model selects the part under the pointer
@@ -1245,108 +1083,15 @@ renderer.domElement.addEventListener('pointerup', e => {
   const moved = Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]);
   pressAt = null;
   if (moved > (e.pointerType === 'touch' ? 10 : 5)) return;   // fingers wobble
-  const panes = getPanes();
-  const i = panes.findIndex(p => e.clientX >= p.x && e.clientX < p.x + p.w && e.clientY >= p.y && e.clientY < p.y + p.h);
-  if (i < 0) return;
-  const pane = panes[i];
-  // in the compare view the piece you click becomes the active model
-  if (comparing && !MODELS[i].unit.visible) setModel(MODELS[i].id);
   const owner = new Map();
-  for (const p of allParts(MODELS.find(m => m.unit.visible)))
+  for (const p of model.unit.userData.parts)
     if (!p.hidden) for (const mesh of p.meshes) owner.set(mesh, p);
   raycaster.setFromCamera(new THREE.Vector2(
-    (e.clientX - pane.x) / pane.w * 2 - 1, 1 - (e.clientY - pane.y) / pane.h * 2), controls.object);
+    e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), controls.object);
   const hit = raycaster.intersectObjects([...owner.keys()], false)[0];
   selectPart(hit ? owner.get(hit.object) : null);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') selectPart(null); });
-
-// ---------- compare view: all styles side by side, one shared camera ----------
-const compareLabels = document.getElementById('compareLabels');
-const compareBtn = document.getElementById('compareBtn');
-for (const m of MODELS) {
-  const b = document.createElement('button');
-  b.textContent = m.name.replace('Model ', '');
-  b.title = 'Open this one on its own';
-  b.dataset.id = m.id;
-  b.onclick = () => { setCompare(false); setModel(m.id); };
-  compareLabels.appendChild(b);
-}
-function layoutViews() {
-  camera.aspect = viewAspect();
-  camera.updateProjectionMatrix();
-  sizeOrtho();
-  if (!comparing) return;
-  const panes = getPanes(), rows = panes[1].x === 0;
-  compareLabels.classList.toggle('rows', rows);   // rows: label in the pane's right corner
-  panes.forEach((p, i) => {
-    compareLabels.children[i].style.left = `${rows ? p.w - 10 : p.x + p.w / 2}px`;
-    compareLabels.children[i].style.top = `${p.y + 6}px`;
-  });
-}
-function setCompare(on) {
-  if (on === comparing) return;
-  comparing = on;
-  document.body.classList.toggle('comparing', on);
-  compareBtn.classList.toggle('on', on);
-  syncUrl(MODELS.find(m => m.unit.visible).id);
-  if (!on) renderer.setViewport(0, 0, innerWidth, innerHeight);
-  layoutViews();
-  controls.target.set(0, 0.9, 0);
-  refit(VIEWS.threeQ);
-}
-function refit(pos) {   // frame the model again, seen from the direction of pos
-  camTween = null;
-  controls.object.position.copy(fitToScreen(pos));
-  if (controls.object === orthoCam) {
-    orthoHalfH = orthoCam.position.distanceTo(controls.target) * Math.tan(Math.PI / 8);
-    orthoCam.zoom = 1;
-    sizeOrtho();
-  }
-}
-compareBtn.onclick = () => setCompare(!comparing);
-
-function renderViews() {
-  if (!comparing) return renderer.render(scene, controls.object);
-  const active = MODELS.find(m => m.unit.visible);
-  renderer.setScissorTest(false);
-  renderer.clear();
-  renderer.setScissorTest(true);
-  getPanes().forEach((p, i) => {
-    MODELS.forEach((m, j) => { m.unit.visible = j === i; });
-    const y = innerHeight - p.y - p.h;   // WebGL counts from the bottom
-    renderer.setViewport(p.x, y, p.w, p.h);
-    renderer.setScissor(p.x, y, p.w, p.h);
-    renderer.render(scene, controls.object);
-  });
-  renderer.setScissorTest(false);
-  for (const m of MODELS) m.unit.visible = m === active;
-}
-
-// keep the address bar in step with what is on screen, so it can be shared:
-// ?model=9b for one piece, ?compare=1 for all of them
-function syncUrl(id) {
-  const url = new URL(location.href);
-  url.searchParams.delete('model');
-  url.searchParams.delete('compare');
-  if (comparing) url.searchParams.set('compare', '1');
-  else url.searchParams.set('model', id);
-  try { history.replaceState(null, '', url); } catch { /* opened as a local file */ }
-}
-function setModel(id) {
-  selectPart(null);
-  for (const m of MODELS) {
-    m.unit.visible = m.id === id;
-    m.btn.classList.toggle('on', m.id === id);
-  }
-  variantSel.value = id;
-  syncUrl(id);
-  updateShowAll();
-  for (const b of compareLabels.children) b.classList.toggle('on', b.dataset.id === id);
-  document.body.classList.toggle('lastActive', id === MODELS.at(-1).id);   // the card must not cover it
-  renderPartsPanel();
-  if (typeof planOn !== 'undefined' && planOn) renderPlan();
-}
 
 // ---------- parts panel: letters, counts, per-part show/hide ----------
 const partsPanel = document.getElementById('partsPanel');
@@ -1354,15 +1099,13 @@ const partsBtn = document.getElementById('partsBtn');
 let partsOn = false;
 
 function renderPartsPanel() {
-  const active = MODELS.find(m => m.unit.visible);
   partsPanel.innerHTML = '';
-  if (!active) return;
   const head = document.createElement('div');   // phones only: the Parts button is inside the menu
   head.className = 'sheetHead';
   head.innerHTML = 'Parts <button aria-label="Close parts list">✕</button>';
   head.querySelector('button').onclick = () => setParts(false);
   partsPanel.appendChild(head);
-  for (const p of active.unit.userData.parts) {
+  for (const p of model.unit.userData.parts) {
     const row = document.createElement('div');
     row.className = 'prow' + (p.hidden ? ' off' : '');
     row.innerHTML = `<span class="pletter">${p.letter}</span>` +
@@ -1380,7 +1123,7 @@ function renderPartsPanel() {
 
 function setParts(on) {
   partsOn = on;
-  for (const m of MODELS) m.unit.userData.chips.visible = on;
+  model.unit.userData.chips.visible = on;
   partsPanel.classList.toggle('open', on);
   partsBtn.classList.toggle('on', on);
 }
@@ -1414,17 +1157,16 @@ drawerBtn.onclick = () => {
 
 // ---------- dimensions toggle ----------
 const dimBtn = document.getElementById('dimBtn');
+let dimsOn = false;
 function setDims(on) {
   dimsOn = on;
-  for (const m of MODELS) m.unit.userData.dims.visible = on;
+  model.unit.userData.dims.visible = on;
   dimBtn.classList.toggle('on', on);
-  if (comparing) refit(controls.object.position.toArray());   // room for the labels
 }
 dimBtn.onclick = () => setDims(!dimsOn);
 
 const params = new URLSearchParams(location.search);
-const wanted = (params.get('model') || '').toLowerCase();
-setModel(MODELS.some(m => m.id === wanted) ? wanted : MODELS[0].id);
+renderPartsPanel();
 setDims(params.get('dims') === '1');
 setParts(params.get('parts') === '1');
 
@@ -1435,14 +1177,14 @@ const STOCK = { L: 310, W: 20, W2: null, T: 2.5, kerf: 0.4 };
 const stockWidths = () => (STOCK.W2 ? [STOCK.W, STOCK.W2] : [STOCK.W]);
 const planEl = document.getElementById('cutplan');
 const planBtn = document.getElementById('planBtn');
-var planOn = false;   // var: setModel may run before this line executes
+let planOn = false;
 
 const fmt = v => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const colorFor = letter => `hsl(${(letter.charCodeAt(0) - 65) * 47 % 360} 55% 55%)`;
 
 // pieces thicker than the stock become glue-up layers; wider than the
 // stock become edge-glued strips — every rectangle then fits the board
-function expandParts(model) {
+function expandParts() {
   const rows = [], rects = [];
   const widths = stockWidths();
   for (const p of model.unit.userData.parts) {
@@ -1541,7 +1283,7 @@ function packBoards(rects) {
 }
 
 // off-screen snapshot of the model with part letters visible, for the plan
-function modelSnapshot(model) {
+function modelSnapshot() {
   const W = 720, H = 960;
   const cam = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
   cam.position.set(1.7, 1.35, 2.3);
@@ -1558,8 +1300,7 @@ function modelSnapshot(model) {
 }
 
 function renderPlan() {
-  const model = MODELS.find(m => m.unit.visible);
-  const { rows, rects } = expandParts(model);
+  const { rows, rects } = expandParts();
   const boards = packBoards(rects);
   const usedArea = rects.filter(r => r.L <= STOCK.L).reduce((s, r) => s + r.L * r.w, 0);
   const boughtArea = boards.reduce((s, b) => s + STOCK.L * b.sw, 0);
@@ -1592,7 +1333,7 @@ function renderPlan() {
     h += `<tr><td><span class="pletter" style="background:${colorFor(r.p.letter)}">${r.p.letter}</span>${r.p.name}</td>` +
       `<td>${fmt(r.L)} × ${fmt(r.W)} × ${fmt(r.T)}</td><td>×${r.qty}</td><td>${r.notes.join(' · ')}</td></tr>`;
   }
-  h += `</table><img class="planSnap" alt="Model with lettered parts" src="${modelSnapshot(model)}"></div>`;
+  h += `</table><img class="planSnap" alt="Model with lettered parts" src="${modelSnapshot()}"></div>`;
 
   boards.forEach((b, i) => {
     let svg = `<svg viewBox="-1 -1 ${STOCK.L + 2} ${b.sw + 2}">` +
@@ -1652,20 +1393,15 @@ setPlan(new URLSearchParams(location.search).get('plan') === '1');
 const engineeringEl = document.getElementById('engineeringReport');
 const engineeringBtn = document.getElementById('engineeringBtn');
 
-function engineeringSnapshots(model) {
+function engineeringSnapshots() {
   const W = 900, H = 740, target = new THREE.Vector3(0, 0.92, 0);
-  const visibility = MODELS.map(m => ({
-    unit: m.unit.visible,
-    dims: m.unit.userData.dims.visible,
-    chips: m.unit.userData.chips.visible,
-    parts: m.unit.userData.parts.map(p => ({
-      hidden: p.hidden,
-      meshes: p.meshes.map(mesh => mesh.visible),
-      positions: p.meshes.map(mesh => mesh.position.clone()),
-      chips: p.chips.map(chip => chip.visible),
-    })),
-    drawers: m.unit.userData.drawers.map(drawer => drawer.position.z),
-  }));
+  const { parts, drawers, dims, chips } = model.unit.userData;
+  const before = {
+    dims: dims.visible,
+    chips: chips.visible,
+    positions: parts.map(p => p.meshes.map(mesh => mesh.position.clone())),
+    drawers: drawers.map(drawer => drawer.position.z),
+  };
   const views = [
     { title: 'Front elevation', direction: [0, 0, 5] },
     { title: 'Right elevation', direction: [5, 0, 0] },
@@ -1722,7 +1458,7 @@ function engineeringSnapshots(model) {
       focus: name => /Shelf frame rail|Shelf stretcher|Shelf slat/.test(name),
     },
   ];
-  const trimHome = new Map(model.unit.userData.parts.flatMap(p => p.trim.map(t => [t, t.position.clone()])));
+  const trimHome = new Map(parts.flatMap(p => p.trim.map(t => [t, t.position.clone()])));
   const images = [];
   const details = [];
   const cabinetViews = [];
@@ -1744,25 +1480,16 @@ function engineeringSnapshots(model) {
   }
 
   try {
-    for (const p of allParts(model)) for (const o of [...p.meshes, ...p.trim]) o.visible = true;
-    MODELS.forEach((m, i) => {
-      m.unit.visible = m === model;
-      m.unit.userData.dims.visible = false;
-      m.unit.userData.chips.visible = false;
-      m.unit.userData.parts.forEach(p => {
-        p.hidden = false;
-        p.meshes.forEach(mesh => { mesh.visible = true; });
-        p.chips.forEach(chip => { chip.visible = true; });
-      });
-      m.unit.userData.drawers.forEach(drawer => { drawer.position.z = 0; });
-    });
+    for (const p of parts) for (const o of [...p.meshes, ...p.trim]) o.visible = true;
+    dims.visible = chips.visible = false;
+    for (const drawer of drawers) drawer.position.z = 0;
 
     scene.background = null;
     scene.fog = null;
     floor.visible = false;
     renderer.setClearColor(0xffffff, 0);
     const partNames = new Map();
-    model.unit.userData.parts.forEach(p => p.meshes.forEach(mesh => partNames.set(mesh, p.name)));
+    parts.forEach(p => p.meshes.forEach(mesh => partNames.set(mesh, p.name)));
     model.unit.traverse(mesh => {
       if (!mesh.isMesh || !mesh.visible) return;
       const material = new THREE.MeshBasicMaterial({
@@ -1795,12 +1522,10 @@ function engineeringSnapshots(model) {
       images.push({ title: view.title, src: renderer.domElement.toDataURL('image/png') });
     }
 
-    model.unit.userData.dims.visible = false;
-    model.unit.userData.chips.visible = false;
     const detailCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     for (const view of detailViews) {
       applyDrawingStyle(view.focus, view.show);
-      model.unit.userData.drawers.forEach(drawer => {
+      drawers.forEach(drawer => {
         drawer.position.z = view.openDrawers ? 0.30 : 0;
       });
       const aspect = W / H;
@@ -1822,8 +1547,6 @@ function engineeringSnapshots(model) {
       'Shelf frame rail (side)', 'Shelf frame rail (front/back)', 'Shelf stretcher (front to back)', 'Shelf slat',
     ].includes(name);
     const drawerPart = name => name.startsWith('Drawer front') || name.startsWith('Drawer box');
-    const cabinetIndex = MODELS.indexOf(model);
-    const cabinetOriginal = visibility[cabinetIndex];
     const cabinetCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     const cabinetTarget = new THREE.Vector3(0, 0.34, 0);
     const cabinetOptions = [
@@ -1832,9 +1555,9 @@ function engineeringSnapshots(model) {
     ];
 
     for (const view of cabinetOptions) {
-      model.unit.userData.parts.forEach((p, i) => {
+      parts.forEach((p, i) => {
         [...p.meshes, ...p.trim].forEach((mesh, j) => {
-          mesh.position.copy(cabinetOriginal.parts[i].positions[j] || trimHome.get(mesh));
+          mesh.position.copy(before.positions[i][j] || trimHome.get(mesh));
           mesh.visible = cabinetPart(p.name) || (view.assembled && drawerPart(p.name));
           if (view.exploded && cabinetPart(p.name)) {
             const name = p.name;
@@ -1850,7 +1573,7 @@ function engineeringSnapshots(model) {
       });
       const cabinetVisible = name => cabinetPart(name) || (view.assembled && drawerPart(name));
       applyDrawingStyle(cabinetVisible, cabinetVisible);
-      model.unit.userData.drawers.forEach(drawer => {
+      drawers.forEach(drawer => {
         drawer.position.z = view.assembled ? 0.30 : 0;
       });
       cabinetCam.top = 0.68;
@@ -1877,22 +1600,13 @@ function engineeringSnapshots(model) {
     scene.fog = originalFog;
     floor.visible = originalFloorVisibility;
     renderer.setClearColor(originalClearColor, originalClearAlpha);
-    MODELS.forEach((m, i) => {
-      const state = visibility[i];
-      m.unit.visible = state.unit;
-      m.unit.userData.dims.visible = state.dims;
-      m.unit.userData.chips.visible = state.chips;
-      m.unit.userData.parts.forEach((p, j) => {
-        p.hidden = state.parts[j].hidden;
-        p.meshes.forEach((mesh, k) => {
-          mesh.visible = state.parts[j].meshes[k];
-          mesh.position.copy(state.parts[j].positions[k]);
-        });
-        p.chips.forEach((chip, k) => { chip.visible = state.parts[j].chips[k]; });
-      });
-      m.unit.userData.drawers.forEach((drawer, j) => { drawer.position.z = state.drawers[j]; });
+    dims.visible = before.dims;
+    chips.visible = before.chips;
+    drawers.forEach((drawer, i) => { drawer.position.z = before.drawers[i]; });
+    parts.forEach((p, i) => {
+      p.meshes.forEach((mesh, j) => mesh.position.copy(before.positions[i][j]));
+      for (const o of [...p.meshes, ...p.trim]) o.visible = !p.hidden;
     });
-    for (const p of allParts(model)) for (const o of [...p.meshes, ...p.trim]) o.visible = !p.hidden;
     for (const [t, home] of trimHome) t.position.copy(home);
     renderer.setSize(innerWidth, innerHeight, false);
   }
@@ -1901,22 +1615,16 @@ function engineeringSnapshots(model) {
 
 function renderEngineeringReport() {
   selectPart(null);
-  const model = MODELS.find(m => m.unit.visible);
   const parts = model.unit.userData.parts;
-  const { images, details, cabinetViews } = engineeringSnapshots(model);
+  const { images, details, cabinetViews } = engineeringSnapshots();
   const widthCm = Math.round(W_TOTAL * 100);
   const notes = [
     'The diagonal and back legs are separate members with a daylight gap. A modeled joint block bridges them above the shelf and has visible dowel caps; dowel fit and any glue or fastener specification are not defined.',
     'The top shelf sits between the legs, with a back rail between the back legs. The part schedule lists nominal stock blanks; shaped leg profiles and miter/crown cuts are not provided as templates.',
-    {
-      a: 'Style 9A: legs taper on their inner edges from cabinet height to the floor; the top shelf is planed thin towards the front; the drawer fronts share one scooped grip where they meet, 34cm wide and 2.6cm deep. Behind it the top front corner of the drawer divider is cut away, 12cm deep and 6cm high, so mount the drawer slides below that. The small wedges and pins are cut from cherry offcuts.',
-      b: 'Style 9B: legs taper on their inner edges in a curve, with 6mm rounded edges; the crossbar and back rail are bowed; pegs and drawer pulls are turned or shaped from cherry.',
-      c: 'Style 9C: straight legs with 4mm chamfers; cloud-lift crossbar and back rail; square pegs. Wedges and pins are cut from cherry offcuts.',
-    }[model.style],
+    'The legs taper on their inner edges from cabinet height to the floor; the top shelf is planed thin towards the front; the drawer fronts share one scooped grip where they meet, 34cm wide and 2.6cm deep. Behind it the top front corner of the drawer divider is cut away, 12cm deep and 6cm high, so mount the drawer slides below that. The small wedges and pins are cut from cherry offcuts.',
     'Drawer fronts are inset with an even gap of about 3mm all round, cut in sequence from one board. The cabinet top overhangs the box by 1cm at the front only. The crossbar and back rail end in dovetailed laps, 4cm long and 2cm deep, let into the front and rear of the back legs.',
     'Dovetails: the box corners are through dovetails (five 6cm tails on each side panel, 1:6 slope, pins on the top board). The drawer floor and the top shelf are held by 1cm sliding dovetails in the sides and legs. The foot of each side panel is a sliding dovetail, 1cm deep and sloped on its inner face only (1cm neck, 1.4cm base), running the full depth of the frame side rail: glue it at the front only so the panel can move. The shelf frame and stretchers have 2cm dovetailed ends. Scheduled lengths include these joints. The lower 1cm of each slat is a dovetail, 2cm wide at the bottom and 1.4cm at the neck: slide the slats through the stretchers before closing the frame. Drawer sides are half-blind dovetailed into the fronts.',
-    model.style === 'b' ? 'The hanging rail is a 2cm brass tube between the diagonal legs and is not in the wood schedule.'
-      : 'The hanging member is modeled as a round wooden bar between the diagonal legs.',
+    'The hanging member is modeled as a round wooden bar between the diagonal legs.',
     'The upper drawer housing sits above an open cubby without a cubby back and with continuous cabinet side panels.',
     'The lower shelf is a frame divided into three by two front-to-back stretchers, 4cm tall and 2cm wide; six slats slide into dovetail slots in the top of the stretchers and stop short of the side rails.',
     'Drawer boxes are cherry, like the rest of the piece. Drawer slides and attachment hardware are not modeled.',
@@ -1988,7 +1696,7 @@ const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 100);
 let orthoHalfH = 1.4;
 const orthoBtn = document.getElementById('orthoBtn');
 function sizeOrtho() {
-  const a = viewAspect();
+  const a = innerWidth / innerHeight;
   orthoCam.left = -orthoHalfH * a;
   orthoCam.right = orthoHalfH * a;
   orthoCam.top = orthoHalfH;
@@ -2015,8 +1723,6 @@ function setOrtho(on) {
 orthoBtn.onclick = () => setOrtho(controls.object === camera);
 if (new URLSearchParams(location.search).get('ortho') === '1') setOrtho(true);
 
-if (params.get('compare') === '1') setCompare(true);
-
 // ---------- reference photo overlay ----------
 const photo = document.getElementById('photo');
 document.getElementById('photoBtn').onclick = () => photo.classList.add('open');
@@ -2035,17 +1741,18 @@ function animate() {
   }
   // ease the drawers toward open/closed
   const dz = drawersOpen ? 0.30 : 0;
-  for (const m of MODELS)
-    for (const d of m.unit.userData.drawers)
-      d.position.z += (dz - d.position.z) * Math.min(1, dt * 7);
+  for (const d of model.unit.userData.drawers)
+    d.position.z += (dz - d.position.z) * Math.min(1, dt * 7);
   controls.update();
-  renderViews();
+  renderer.render(scene, controls.object);
 }
 animate();
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
-  layoutViews();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  sizeOrtho();
 });
 </script>
 </body>
