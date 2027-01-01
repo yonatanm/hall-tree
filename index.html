@@ -607,9 +607,20 @@ function buildModel(wTop, opts = {}) {
     p.trim.push(mesh);
     return mesh;
   }
+  // visible face of a dovetail: a thin end-grain piece set into the neighbouring
+  // part. It starts at x0, runs len in direction dir and widens from w0 to w1
+  function tail(p, x0, dir, len, w0, w1, t, x, y, z) {
+    const x1 = x0 + dir * len;
+    const geo = new THREE.ExtrudeGeometry(polygon([[x0, -w0 / 2], [x1, -w1 / 2], [x1, w1 / 2], [x0, w0 / 2]]),
+      { depth: t, bevelEnabled: false });
+    geo.translate(0, 0, -t / 2);
+    const m = solid(geo, st.accentMat, x, y, z);
+    m.userData.grain = { axis: 0 };
+    return trim(p, m);
+  }
   // board running along x, from a (z, y) side profile
-  function boardX(len, pts, mat, y, z) {
-    const m = solid(easedExtrude(polygon(pts.map(([pz, py]) => [-pz, py])), len, st.edge, st.segs), mat, -len / 2, y, z);
+  function boardX(len, pts, mat, y, z, edge = st.edge) {
+    const m = solid(easedExtrude(polygon(pts.map(([pz, py]) => [-pz, py])), len, edge, st.segs), mat, -len / 2, y, z);
     m.rotation.y = Math.PI / 2;
     return m;
   }
@@ -810,9 +821,19 @@ function buildModel(wTop, opts = {}) {
   if (st) {
     const w = wTop - 2 * LEG_X;
     const pts = opts.style === 'c' ? thinFront(D_TOP, SHELF_T, SHELF_T, 0.001) : thinFront(D_TOP, SHELF_T, 0.014, 0.06);
-    reg(part('Top shelf'), boardX(w, pts, cherryLite, SHELF_BOT + SHELF_T / 2, Z_SHELF), [w, D_TOP, SHELF_T]);
+    const pShelf = part('Top shelf'), yS = SHELF_BOT + SHELF_T / 2, inLeg = 0.01;
+    reg(pShelf, boardX(w, pts, cherryLite, yS, Z_SHELF), [w + 2 * inLeg, D_TOP, SHELF_T],
+      [['Length (with dovetails)', w + 2 * inLeg], ['Length (between legs)', w], ['Width', D_TOP], ['Thickness', SHELF_T]]);
+    for (const sx of [-1, 1]) {   // sliding dovetails, seen on the legs' front and back faces
+      tail(pShelf, 0, sx, inLeg, 0.010, 0.014, 0.0008, sx * w / 2, yS, zr0 - tanT * yS + wH).rotation.x = -Math.atan(tanT);
+      tail(pShelf, 0, sx, inLeg, 0.010, 0.014, 0.0008, sx * w / 2, yS, Z_BACK - BACK_D / 2);
+    }
     reg(part('Back rail'), shapedRail(w, BACKRAIL_H, 0.02, 'top', cherry,
-      SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.01), [w, BACKRAIL_H, 0.02]);
+      SHELF_TOP + BACKRAIL_H / 2, Z_BACK - BACK_D / 2 + 0.01), [wTop, BACKRAIL_H, 0.02],
+      [['Length (with dovetails)', wTop], ['Length (between legs)', w], ['Width', BACKRAIL_H], ['Thickness', 0.02]]);
+    for (const sx of [-1, 1])   // dovetailed laps in the rear of the back legs
+      tail(parts.at(-1), 0, sx, LEG_X + 0.0004, 0.036, 0.048, 0.0208, sx * w / 2,
+        SHELF_TOP + BACKRAIL_H / 2 - (st.curve === 'arc' ? 0 : st.lift / 2), Z_BACK - BACK_D / 2 + 0.01);
   } else {
   reg(part('Top shelf'),
     box(wTop - 2 * LEG_X, SHELF_T, D_TOP, cherryLite, 0, SHELF_BOT + SHELF_T / 2, Z_SHELF));
@@ -879,18 +900,14 @@ function buildModel(wTop, opts = {}) {
   // ---------- mid crossbar: 10cm board between the back legs ----------
   const barY = CAB_TOP + 1.195 * 0.58;   // within the 119.5cm open section
   if (st) {
-    // centred in the back legs so it can run right through them as wedged tenons
-    const w = wTop - 2 * LEG_X, proud = opts.style === 'c' ? 0.01 : 0.0015;
+    // dovetailed laps, 2cm deep in the FRONT of the back legs: they show from
+    // the room and stop the legs from spreading
+    const w = wTop - 2 * LEG_X, zBar = ZF - 0.01;
     const pBar = part('Mid crossbar');
-    const full = w + 2 * LEG_X + (opts.style === 'c' ? 2 * proud : 0);   // A and B finish flush
-    reg(pBar, shapedRail(w, BAR_H, 0.02, 'bottom', cherry, barY, Z_BACK), [full, BAR_H, 0.02],
-      [['Length (with tenons)', full], ['Length (between legs)', w], ['Width', BAR_H], ['Thickness', 0.02]]);
-    for (const sx of [-1, 1]) {
-      const face = sx * (wTop / 2 + proud / 2);
-      trim(pBar, box(proud, 0.056, 0.012, cherry, face, barY, Z_BACK));
-      for (const dy of [-0.012, 0.012])
-        trim(pBar, box(proud + 0.001, 0.0035, 0.012, st.accentMat, face, barY + dy, Z_BACK));
-    }
+    reg(pBar, shapedRail(w, BAR_H, 0.02, 'bottom', cherry, barY, zBar), [wTop, BAR_H, 0.02],
+      [['Length (with dovetails)', wTop], ['Length (between legs)', w], ['Width', BAR_H], ['Thickness', 0.02]]);
+    const yTail = barY - (st.curve === 'bow' ? st.lift / 2 : 0);   // bowed bars are lower at the ends
+    for (const sx of [-1, 1]) tail(pBar, 0, sx, LEG_X + 0.0004, 0.052, 0.068, 0.0208, sx * w / 2, yTail, zBar);
   } else reg(part('Mid crossbar'),
     box(L_BAR, BAR_H, 0.02, cherry, 0, barY, Z_BACK - BACK_D / 2 + 0.01));
 
@@ -914,17 +931,18 @@ function buildModel(wTop, opts = {}) {
   const FRONT_H = 0.165, FRONT_W = 0.435;   // leaves about 3mm all round
   let pPull = null;
   function styledFront(pFront, w, x, zF, g) {
-    const side = Math.sign(x), h = FRONT_H, T = T_FRONT;
+    const h = FRONT_H, T = T_FRONT;
     let front;
     if (opts.style === 'a') {
-      // one shallow scoop shared by the pair, deepest where the fronts meet
-      const S = 0.17, D = 0.026, top = [];
-      for (let i = 0; i <= 40; i++) {
-        const k = i / 40;
-        top.push([-side * (w / 2 - k * S), h / 2 - D * 0.5 * (1 + Math.cos(Math.PI * k))]);
+      // a shallow scoop in the middle of each front, clear of the divider and
+      // the drawer sides, so only the drawer's inside shows through it
+      const S = 0.09, D = 0.026, top = [];
+      for (let i = 0; i <= 48; i++) {
+        const k = -1 + i / 24;
+        top.push([k * S, h / 2 - D * 0.5 * (1 + Math.cos(Math.PI * k))]);
       }
       front = solid(easedExtrude(polygon([
-        [-side * w / 2, -h / 2], ...top, [side * w / 2, h / 2], [side * w / 2, -h / 2]]), T, st.edge, st.segs),
+        [-w / 2, -h / 2], [-w / 2, h / 2], ...top, [w / 2, h / 2], [w / 2, -h / 2]]), T, st.edge, st.segs),
         cherryLite, 0, 0, zF - T / 2, g);
     } else {
       front = box(w, h, T, cherryLite, 0, 0, zF, g);
@@ -977,7 +995,7 @@ function buildModel(wTop, opts = {}) {
     const zB = zF - T_FRONT / 2 - bd / 2;
     for (const s of [-1, 1])
       reg(pBoxSide, box(T_BOX, bh, bd, boxMat, s * (bw - T_BOX) / 2, 0, zB, g));
-    if (opts.style === 'c') {   // half-blind dovetails, visible when the drawer is open
+    if (st) {   // half-blind dovetails, visible when the drawer is open
       const n = 4, pitch = bh / n;
       for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
         const y0 = -bh / 2 + pitch * (i + 0.5);
@@ -995,17 +1013,36 @@ function buildModel(wTop, opts = {}) {
   // flush with the side panels — the top and sides form a clean box so
   // the waterfall grain lines up around the corner
   const lip = st ? 0.01 : 0, topD = CAB_D + lip;   // Model 9: the top runs 1cm past the box in front
-  if (opts.style === 'a') {
-    // mitred corners: the grain turns from the sides over the top unbroken
-    const W = CAB_W / 2;
-    const top = solid(easedExtrude(polygon([[-W, CAB_TOP], [W, CAB_TOP], [W - T_CASE, CAB_TOP - T_TOP],
-      [-W + T_CASE, CAB_TOP - T_TOP]]), topD, 0.0008, 1), cherryLite, 0, 0, -CAB_D / 2);
-    top.userData.grain = { axis: 0 };
-    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, topD, T_TOP]);
-  } else if (st) {
-    const top = boardX(CAB_W, thinFront(topD, T_TOP, T_TOP, 0.001), cherryLite, CAB_TOP - T_TOP / 2, lip / 2);
-    top.userData.grain = { axis: 2, u0: -CAB_W / 2, sv: -1 };
-    reg(part('Cabinet top board', 'wrap'), top, [CAB_W, topD, T_TOP]);
+  // Model 9 box corners: through dovetails. Tails stand on the side panels (see
+  // tailedSide), the pins between them belong to the top board
+  const TAILS = 5, TAIL_W = 0.06, HALF_PIN = 0.014, SLOPE = T_TOP / 6;
+  const tailsZ = Array.from({ length: TAILS }, (_, i) => {
+    const a = -CAB_D / 2 + HALF_PIN + i * (CAB_D - 2 * HALF_PIN - TAIL_W) / (TAILS - 1);
+    return [a, a + TAIL_W];
+  });
+  const yBase = CAB_TOP - T_TOP, JOINT_EDGE = 0.0015;
+  if (st) {
+    const len = CAB_W - 2 * T_CASE;
+    const pTop = part('Cabinet top board', 'wrap');
+    const top = boardX(len, thinFront(topD, T_TOP, T_TOP, 0.001), cherryLite, CAB_TOP - T_TOP / 2, lip / 2, JOINT_EDGE);
+    top.userData.grain = { axis: 2, u0: -len / 2, sv: -1 };
+    reg(pTop, top, [CAB_W, topD, T_TOP]);
+    for (let i = 0; i <= TAILS; i++) {
+      const first = i === 0, last = i === TAILS;
+      const zb0 = first ? -CAB_D / 2 : tailsZ[i - 1][1] - SLOPE, zt0 = first ? -CAB_D / 2 : tailsZ[i - 1][1];
+      const zb1 = last ? CAB_D / 2 + lip : tailsZ[i][0] + SLOPE, zt1 = last ? CAB_D / 2 + lip : tailsZ[i][0];
+      for (const sx of [-1, 1]) {
+        const pin = boardX(T_CASE, [[zb0, yBase], [zb1, yBase], [zt1, CAB_TOP], [zt0, CAB_TOP]], cherry, 0, 0, JOINT_EDGE);
+        pin.position.x = sx > 0 ? CAB_W / 2 - T_CASE : -CAB_W / 2;
+        pin.userData.grain = { axis: 2, u0: pin.position.x, sv: -1 };
+        trim(pTop, pin);
+        // end grain of the pin, on the outside of the box
+        const end = solid(new THREE.ExtrudeGeometry(polygon([[-zb0, yBase], [-zb1, yBase], [-zt1, CAB_TOP], [-zt0, CAB_TOP]]),
+          { depth: 0.0006, bevelEnabled: false }), st.accentMat, sx * CAB_W / 2 - 0.0003, 0, 0);
+        end.rotation.y = Math.PI / 2;
+        trim(pTop, end);
+      }
+    }
   } else reg(part('Cabinet top board', 'wrap'),
     box(CAB_W, T_TOP, CAB_D, cherryLite, 0, CAB_TOP - T_TOP / 2, 0));
   if (opts.slatted) {
@@ -1027,16 +1064,38 @@ function buildModel(wTop, opts = {}) {
     for (const sx of [-1, 1])                     // side rails
       reg(pRailS, box(railW, railH, CAB_D, cherry, sx * (CAB_W - railW) / 2, ySh, 0));
     for (const sz of [-1, 1])                     // front and back rails
-      reg(pRailF, box(CAB_W - railW * 2, railH, railW, cherry, 0, ySh, sz * (CAB_D - railW) / 2));
+    {
+      const w = CAB_W - railW * 2, zR = sz * (CAB_D - railW) / 2;
+      reg(pRailF, box(w, railH, railW, cherry, 0, ySh, zR), st && [w + 0.04, railW, railH],
+        st && [['Length (with dovetails)', w + 0.04], ['Length (between rails)', w], ['Width', railW], ['Thickness', railH]]);
+      if (st) for (const sx of [-1, 1])   // tails 2cm into the side rails
+        tail(pRailF, 0, sx, 0.02, 0.018, 0.026, railH + 0.0008, sx * w / 2, ySh, zR).rotation.x = Math.PI / 2;
+    }
     if (onStretchers) {                           // split the frame into three equal bays
       // on edge: level with the frame on top, 2cm below it underneath
       const strW = 0.02, strH = 0.04;
       const bay = (CAB_W - railW * 2 - strW * 2) / 3;
       for (const sx of [-1, 1])
-        reg(pStr, box(strW, strH, CAB_D - railW * 2, cherry, sx * (bay + strW) / 2, ySh + (railH - strH) / 2, 0));
+      {
+        const x = sx * (bay + strW) / 2, d = CAB_D - railW * 2;
+        reg(pStr, box(strW, strH, d, cherry, x, ySh + (railH - strH) / 2, 0), st && [d + 0.04, strH, strW],
+          st && [['Length (with dovetails)', d + 0.04], ['Length (between rails)', d], ['Width', strH], ['Thickness', strW]]);
+        if (st) for (const sz of [-1, 1]) {   // tails 2cm into the front and back rails
+          const m = tail(pStr, 0, 1, 0.02, 0.012, 0.018, railH + 0.0008, x, ySh, sz * d / 2);
+          m.rotation.set(Math.PI / 2, 0, sz * Math.PI / 2);
+        }
+      }
     }
     const N = 6, z0 = -(CAB_D / 2 - railW - 0.035);
-    for (let i = 0; i < N; i++)                   // slats, side to side
+    if (st) {
+      // the lower 1cm of each slat is a dovetail that slides through slots in
+      // the stretchers, so the slats sit 1cm lower and cannot tip
+      const section = [[-0.010, -0.02], [0.010, -0.02], [0.007, -0.01], [0.010, -0.01],
+        [0.010, 0.02], [-0.010, 0.02], [-0.010, -0.01], [-0.007, -0.01]];
+      for (let i = 0; i < N; i++)
+        reg(pSlat, boardX(slatL, section, cherryDark, ySlat - 0.01, z0 + i * (-2 * z0) / (N - 1), 0.0008),
+          [slatL, slatH, slatD]);
+    } else for (let i = 0; i < N; i++)            // slats, side to side
       reg(pSlat, box(slatL, slatH, slatD, cherryDark, 0, ySlat, z0 + i * (-2 * z0) / (N - 1)));
   } else {
     reg(part(opts.openBottom ? 'Bottom shelf board' : 'Cabinet bottom board'),
@@ -1058,12 +1117,27 @@ function buildModel(wTop, opts = {}) {
     const pSidePanel = part('Cabinet side panel', 'wrap');
     for (const sx of [-1, 1]) {   // grain runs VERTICALLY (waterfall from the top board)
       const run = y0 => ({ axis: 1, u0: sx * (CAB_W / 2 + CAB_TOP - y0), su: -sx });
-      if (opts.style === 'a') {
-        const xo = sx * CAB_W / 2, xi = xo - sx * T_CASE;
-        const m = solid(easedExtrude(polygon([[xo, sideY0], [xo, CAB_TOP], [xi, yTopB], [xi, sideY0]]),
-          CAB_D, 0.0008, 1), cherry, 0, 0, -CAB_D / 2);
-        m.userData.grain = run(0);
-        reg(pSidePanel, m, [CAB_TOP - sideY0, CAB_D, T_CASE]);
+      if (st) {
+        const pts = [[-CAB_D / 2, sideY0], [-CAB_D / 2, yBase]];
+        for (const [a, b] of tailsZ)
+          pts.push([a + SLOPE, yBase], [a, CAB_TOP], [b, CAB_TOP], [b - SLOPE, yBase]);
+        pts.push([CAB_D / 2, yBase], [CAB_D / 2, sideY0]);
+        const m = boardX(T_CASE, pts, cherry, 0, 0, JOINT_EDGE);
+        m.position.x = sx > 0 ? CAB_W / 2 - T_CASE : -CAB_W / 2;
+        m.userData.grain = { ...run(0), sv: -1 };
+        const hSide = CAB_TOP - sideY0, inRail = 0.01;
+        reg(pSidePanel, m, [hSide + inRail, CAB_D, T_CASE],
+          [['Length (with dovetails)', hSide + inRail], ['Length (above the frame)', hSide], ['Width', CAB_D], ['Thickness', T_CASE]]);
+        // sliding dovetail along the frame's side rail. Sloped on the inside only,
+        // so 5mm of rail is left standing on the outside
+        for (const sz of [-1, 1]) {
+          const geo = new THREE.ExtrudeGeometry(polygon([[sx * 0.005, 0], [sx * 0.005, -inRail], [-sx * 0.009, -inRail], [-sx * 0.005, 0]]),
+            { depth: 0.0008, bevelEnabled: false });
+          trim(pSidePanel, solid(geo, st.accentMat, sx * (CAB_W - T_CASE) / 2, sideY0, sz * CAB_D / 2 - 0.0004));
+        }
+        for (const [a, b] of tailsZ)   // end grain of the tails, on top of the box
+          trim(pSidePanel, solid(new THREE.BoxGeometry(T_CASE, 0.0006, b - a), st.accentMat,
+            sx * (CAB_W - T_CASE) / 2, CAB_TOP, (a + b) / 2));
         continue;
       }
       const m = reg(pSidePanel, box(T_CASE, yTopB - sideY0, CAB_D, cherry, sx * ((CAB_W - T_CASE) / 2), (sideY0 + yTopB) / 2, 0),
@@ -1072,8 +1146,12 @@ function buildModel(wTop, opts = {}) {
     }
     reg(part('Cabinet back panel'),
       box(CAB_W - 2 * T_CASE, houseHt, T_BACK, cherryDark, 0, houseMidY, (T_BACK - CAB_D) / 2));
-    reg(part('Drawer floor board'),
-      box(opts.noSides ? CAB_W : CAB_W - 2 * T_CASE, T_CASE, CAB_D, cherry, 0, yMid - T_CASE / 2, 0));
+    const pFloor = part('Drawer floor board'), wFloor = opts.noSides ? CAB_W : CAB_W - 2 * T_CASE;
+    reg(pFloor, box(wFloor, T_CASE, CAB_D, cherry, 0, yMid - T_CASE / 2, 0),
+      st && [wFloor + 0.02, CAB_D, T_CASE],
+      st && [['Length (with dovetails)', wFloor + 0.02], ['Length (between sides)', wFloor], ['Width', CAB_D], ['Thickness', T_CASE]]);
+    if (st) for (const sx of [-1, 1]) for (const sz of [-1, 1])   // sliding dovetail, 1cm into each side
+      tail(pFloor, 0, sx, 0.01, 0.010, 0.015, 0.0008, sx * wFloor / 2, yMid - T_CASE / 2, sz * CAB_D / 2);
     divY0 = yMid;   // divider stands on the floor board
     if (!opts.noBack)  // Model 4: open all the way through, no back panel
       reg(part('Cubby back panel'),
@@ -1163,7 +1241,7 @@ function buildModel(wTop, opts = {}) {
   if (whole) {   // real sizes, each label saying what it measures
     const wShelf = wTop / 2 - LEG_X, zShelf = Z_SHELF + D_TOP / 2 + 0.01, yShelf = SHELF_BOT + SHELF_T / 2;
     const { x, y } = drawers[0].position, w = st ? FRONT_W : CAB_W / 2 - 0.015, h = 0.165;
-    const slatTop = BASE_H + 0.02 + 0.04, ceiling = BASE_H + 0.02 + DRAWER_H - T_CASE;
+    const slatTop = BASE_H + 0.02 + (st ? 0.03 : 0.04), ceiling = BASE_H + 0.02 + DRAWER_H - T_CASE;
     dim([-wShelf, yShelf, zShelf], [wShelf, yShelf, zShelf], `shelf ${fmtCm(wShelf * 2)}`, [0.2, 0, 0]);
     dim([x - w / 2, y, 0.26], [x + w / 2, y, 0.26], `drawer ${fmtCm(w)}`, [0, 0.045, 0]);
     dim([xSide, y - h / 2, 0.20], [xSide, y + h / 2, 0.20], fmtCm(h), [0.11, 0, 0]);
@@ -1704,6 +1782,7 @@ function engineeringSnapshots(model) {
       focus: name => /Cabinet bottom board|Bottom shelf board|Shelf frame rail|Shelf stretcher|Shelf slat/.test(name),
     },
   ];
+  const trimHome = new Map(model.unit.userData.parts.flatMap(p => p.trim.map(t => [t, t.position.clone()])));
   const images = [];
   const details = [];
   const cabinetViews = [];
@@ -1815,8 +1894,8 @@ function engineeringSnapshots(model) {
 
     for (const view of cabinetOptions) {
       model.unit.userData.parts.forEach((p, i) => {
-        p.meshes.forEach((mesh, j) => {
-          mesh.position.copy(cabinetOriginal.parts[i].positions[j]);
+        [...p.meshes, ...p.trim].forEach((mesh, j) => {
+          mesh.position.copy(cabinetOriginal.parts[i].positions[j] || trimHome.get(mesh));
           mesh.visible = cabinetPart(p.name) || (view.assembled && drawerPart(p.name));
           if (view.exploded && cabinetPart(p.name)) {
             const name = p.name;
@@ -1876,6 +1955,7 @@ function engineeringSnapshots(model) {
       m.unit.userData.drawers.forEach((drawer, j) => { drawer.position.z = state.drawers[j]; });
     });
     for (const p of allParts(model)) for (const o of [...p.meshes, ...p.trim]) o.visible = !p.hidden;
+    for (const [t, home] of trimHome) t.position.copy(home);
     renderer.setSize(innerWidth, innerHeight, false);
   }
   return { images, details, cabinetViews };
@@ -1891,10 +1971,11 @@ function renderEngineeringReport() {
     'The diagonal and back legs are separate members with a daylight gap. A modeled joint block bridges them above the shelf and has visible dowel caps; dowel fit and any glue or fastener specification are not defined.',
     'The top shelf sits between the legs, with a back rail between the back legs. The part schedule lists nominal stock blanks; shaped leg profiles and miter/crown cuts are not provided as templates.',
     ...(model.style ? [{
-      a: 'Style 9A: legs taper on their inner edges from cabinet height to the floor; the top shelf is planed thin towards the front; the cabinet top and sides meet in a mitre; the drawer fronts share one scooped grip. The small wedges and pins are cut from cherry offcuts.',
+      a: 'Style 9A: legs taper on their inner edges from cabinet height to the floor; the top shelf is planed thin towards the front; each drawer front has a scooped grip in the middle, 18cm wide and 2.6cm deep. The small wedges and pins are cut from cherry offcuts.',
       b: 'Style 9B: legs taper on their inner edges in a curve, with 6mm rounded edges; the crossbar and back rail are bowed; pegs and drawer pulls are turned or shaped from cherry.',
-      c: 'Style 9C: straight legs with 4mm chamfers; cloud-lift crossbar and back rail; wedged through-tenons stand 1cm proud; square pegs; half-blind dovetails at the drawer fronts. Wedges and pins are cut from cherry offcuts.',
-    }[model.style], 'Drawer fronts are inset with an even gap of about 3mm all round, cut in sequence from one board. The cabinet top overhangs the box by 1cm at the front only. The crossbar length in the schedule includes its through-tenons.'] : []),
+      c: 'Style 9C: straight legs with 4mm chamfers; cloud-lift crossbar and back rail; square pegs. Wedges and pins are cut from cherry offcuts.',
+    }[model.style], 'Drawer fronts are inset with an even gap of about 3mm all round, cut in sequence from one board. The cabinet top overhangs the box by 1cm at the front only. The crossbar and back rail end in dovetailed laps, 4cm long and 2cm deep, let into the front and rear of the back legs.',
+      'Dovetails: the box corners are through dovetails (five 6cm tails on each side panel, 1:6 slope, pins on the top board). The drawer floor and the top shelf are held by 1cm sliding dovetails in the sides and legs. The foot of each side panel is a sliding dovetail, 1cm deep and sloped on its inner face only (1cm neck, 1.4cm base), running the full depth of the frame side rail: glue it at the front only so the panel can move. The shelf frame and stretchers have 2cm dovetailed ends. Scheduled lengths include these joints. The lower 1cm of each slat is a dovetail, 2cm wide at the bottom and 1.4cm at the neck: slide the slats through the stretchers before closing the frame. Drawer sides are half-blind dovetailed into the fronts.'] : []),
     model.style === 'b' ? 'The hanging rail is a 2cm brass tube between the diagonal legs and is not in the wood schedule.'
     : model.legBar
       ? 'The hanging member is modeled as a round wooden bar between the diagonal legs.'
@@ -1905,6 +1986,7 @@ function renderEngineeringReport() {
     model.slatted
       ? (model.noSides
         ? 'The lower shelf is a frame with six modeled slats.'
+        : model.style ? 'The lower shelf is a frame divided into three by two front-to-back stretchers, 4cm tall and 2cm wide; six slats slide into dovetail slots in the top of the stretchers and stop short of the side rails.'
         : 'The lower shelf is a frame divided into three by two front-to-back stretchers on edge (4cm tall, 2cm wide, level with the frame on top and 2cm below it underneath); six slats stand on edge (4cm tall, 2cm wide) on top of the stretchers and stop short of the side rails.')
       : 'The lower section uses a solid bottom/shelf board.',
     model.style ? 'Drawer boxes are cherry, like the rest of the piece. Drawer slides and attachment hardware are not modeled.'
